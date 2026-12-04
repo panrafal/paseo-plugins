@@ -62,6 +62,7 @@ const GENERIC_PREFIXES = new Set([
 
 /** `CT-123`, `ABC-42`, `proj-7` (branches are often lowercased). */
 const TASK_ID_PATTERN = /(?:^|[^A-Za-z0-9])([A-Za-z][A-Za-z0-9]{1,9})-(\d{1,7})(?![A-Za-z0-9])/g;
+const TASK_ID_ONLY = /^[A-Za-z][A-Za-z0-9]{1,9}-\d{1,7}$/;
 /** `#123`; `&#123;` entities are skipped. */
 const HASH_REF_PATTERN = /(?:^|[^A-Za-z0-9&])#(\d{1,7})(?![A-Za-z0-9])/g;
 /** `billing: ...`, `fix(billing): ...` at the start of a name or title. */
@@ -92,7 +93,8 @@ export function workspaceTokens(workspace: DashWorkspace): Token[] {
     const match = COLON_PREFIX_PATTERN.exec(text);
     if (!match) continue;
     const scope = match[2] ?? (GENERIC_PREFIXES.has(match[1]!.toLowerCase()) ? null : match[1]);
-    if (!scope) continue;
+    // `CT-123: ...` is a task ID, already collected above.
+    if (!scope || TASK_ID_ONLY.test(scope)) continue;
     const key = scope.toLowerCase();
     tokens.set(`prefix:${key}`, { id: `prefix:${key}`, label: `${scope}:`, icon: "Tag" });
   }
@@ -185,6 +187,12 @@ function familyGroups(workspaces: readonly DashWorkspace[]): QuickGroup[] {
   return sortByLabel(groups);
 }
 
+function tokenRank(id: string): number {
+  if (id.startsWith("pr:")) return 0;
+  if (id.startsWith("task:")) return id.includes("#") ? 2 : 1;
+  return 3;
+}
+
 function sharedGroups(
   workspaces: readonly DashWorkspace[],
   earlier: readonly QuickGroup[],
@@ -207,7 +215,12 @@ function sharedGroups(
     for (const token of workspaceTokens(workspace)) add(token, key);
   }
   const groups: QuickGroup[] = [];
-  for (const { token, keys } of buckets.values()) {
+  // Strongest token first, so when two tokens pick out the same workspaces the task ID or PR
+  // names the group rather than a `test:`-style prefix that happens to coincide.
+  const ranked = [...buckets.values()].sort(
+    (a, b) => tokenRank(a.token.id) - tokenRank(b.token.id),
+  );
+  for (const { token, keys } of ranked) {
     if (keys.size < 2) continue;
     // The same workspaces under another name add nothing but a second row to scan.
     if ([...earlier, ...groups].some((group) => sameMembers(group.keys, keys))) continue;

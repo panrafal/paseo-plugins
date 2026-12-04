@@ -12,7 +12,7 @@ import {
  * The quick-groups panel: "All" and every group the filtered feed falls into, by section. Picking
  * one narrows the list below without touching the stored filters; picking "All" undoes it.
  *
- * `side` draws a column at the right edge of a wide screen that folds to a narrow strip; `strip`
+ * `side` draws a column at the left edge of a wide screen that folds to a narrow strip; `strip`
  * draws one horizontally scrolling row of chips above the list for narrow screens, folding to its
  * heading.
  */
@@ -28,10 +28,10 @@ export interface QuickGroupsPanelProps {
   collapsed: boolean;
   onToggleCollapsed(): void;
   layout: QuickGroupsLayout;
+  /** Column width in `side` layout. */
+  sideWidth: number;
   theme: PluginTheme;
 }
-
-export const QUICK_GROUPS_SIDE_WIDTH = 248;
 
 export function QuickGroupsPanel(props: QuickGroupsPanelProps) {
   const { layout, theme } = props;
@@ -52,6 +52,7 @@ function SidePanel({
   onSelect,
   collapsed,
   onToggleCollapsed,
+  sideWidth,
   theme,
   styles,
 }: QuickGroupsPanelProps & { styles: PanelStyles }) {
@@ -66,7 +67,7 @@ function SidePanel({
           onPress={onToggleCollapsed}
           style={styles.iconButton}
         >
-          <Icon name="PanelRightOpen" size={15} color={theme.colors.foregroundMuted} />
+          <Icon name="PanelLeftOpen" size={15} color={theme.colors.foregroundMuted} />
         </Pressable>
         {active ? (
           <Pressable
@@ -83,7 +84,7 @@ function SidePanel({
     );
   }
   return (
-    <View style={styles.side}>
+    <View style={[styles.side, { width: sideWidth }]}>
       <View style={styles.sideHeader}>
         <Text style={styles.heading} numberOfLines={1}>
           Quick groups
@@ -96,7 +97,7 @@ function SidePanel({
           onPress={onToggleCollapsed}
           style={styles.iconButton}
         >
-          <Icon name="PanelRightClose" size={15} color={theme.colors.foregroundMuted} />
+          <Icon name="PanelLeftClose" size={15} color={theme.colors.foregroundMuted} />
         </Pressable>
       </View>
       <ScrollView style={styles.sideScroll} contentContainerStyle={styles.sideContent}>
@@ -308,9 +309,8 @@ function Chip({
 function createStyles(theme: PluginTheme) {
   return StyleSheet.create({
     side: {
-      width: QUICK_GROUPS_SIDE_WIDTH,
-      borderLeftWidth: StyleSheet.hairlineWidth,
-      borderLeftColor: theme.colors.border,
+      borderRightWidth: StyleSheet.hairlineWidth,
+      borderRightColor: theme.colors.border,
       backgroundColor: theme.colors.surface0,
     },
     sideCollapsed: {
@@ -318,8 +318,8 @@ function createStyles(theme: PluginTheme) {
       alignItems: "center",
       gap: 6,
       paddingTop: 10,
-      borderLeftWidth: StyleSheet.hairlineWidth,
-      borderLeftColor: theme.colors.border,
+      borderRightWidth: StyleSheet.hairlineWidth,
+      borderRightColor: theme.colors.border,
       backgroundColor: theme.colors.surface0,
     },
     sideHeader: {

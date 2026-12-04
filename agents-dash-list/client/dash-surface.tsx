@@ -84,6 +84,10 @@ const NO_WORKSPACE_IDS: readonly string[] = [];
 const NO_WORKSPACES: readonly DashWorkspace[] = [];
 /** Narrower than this, the quick groups sit above the list instead of beside it. */
 const QUICK_GROUPS_SIDE_MIN_WIDTH = 720;
+/** The side column takes this share of the screen, within the bounds below. */
+const QUICK_GROUPS_SIDE_SHARE = 0.24;
+const QUICK_GROUPS_SIDE_MIN = 240;
+const QUICK_GROUPS_SIDE_MAX = 420;
 
 export function DashSurface({ theme, host, layout, navigation }: PluginSurfaceProps) {
   const paseo = usePaseo();
@@ -254,6 +258,12 @@ export function DashSurface({ theme, host, layout, navigation }: PluginSurfacePr
     !layout.compact && (screenWidth === 0 || screenWidth >= QUICK_GROUPS_SIDE_MIN_WIDTH)
       ? "side"
       : "strip";
+  const quickSideWidth = Math.round(
+    Math.min(
+      QUICK_GROUPS_SIDE_MAX,
+      Math.max(QUICK_GROUPS_SIDE_MIN, (screenWidth || 1200) * QUICK_GROUPS_SIDE_SHARE),
+    ),
+  );
 
   const narrowed =
     selectedProjects.size > 0 ||
@@ -334,6 +344,7 @@ export function DashSurface({ theme, host, layout, navigation }: PluginSurfacePr
         collapsed={settings.quickGroupsCollapsed}
         onToggleCollapsed={settings.toggleQuickGroups}
         layout={quickLayout}
+        sideWidth={quickSideWidth}
         theme={theme}
       />
     );
@@ -426,6 +437,7 @@ export function DashSurface({ theme, host, layout, navigation }: PluginSurfacePr
       {quickLayout === "strip" ? quickPanel : null}
 
       <View style={styles.body}>
+        {quickLayout === "side" ? quickPanel : null}
         <View style={styles.main}>
           <BulkActionBar
             selected={selectedWorkspaces}
@@ -528,7 +540,6 @@ export function DashSurface({ theme, host, layout, navigation }: PluginSurfacePr
             </ScrollView>
           )}
         </View>
-        {quickLayout === "side" ? quickPanel : null}
       </View>
     </View>
   );

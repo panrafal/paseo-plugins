@@ -60,8 +60,8 @@ search.
 ## Quick groups
 
 The **Quick groups** panel lists sets of workspaces that probably belong together, so related
-work can be pulled up with one press. On a wide screen it is a column at the right edge of the
-dash; on a phone or a narrow window it is a horizontally scrolling row of chips above the list.
+work can be pulled up with one press. On a wide screen it is a column at the left edge of the
+dash, about a quarter of the screen wide (240–420 px); on a phone or a narrow window it is a horizontally scrolling row of chips above the list.
 Either form folds away with its toggle, and stays folded between opens.
 
 Groups are listed in sections, strongest signal first, and A to Z within a section:
@@ -69,7 +69,7 @@ Groups are listed in sections, strongest signal first, and A to Z within a secti
 | Section | A group is |
 | --- | --- |
 | Spawned together | Workspaces linked by an agent that another workspace's agent started (for example a worktree an agent created and handed work to). Chains are followed, so a parent, child and grandchild form one group, named after the root workspace. |
-| Same task or PR | Workspaces with the same pull request, or the same token in their name, branch or pull request title: a task ID like `CT-123` or `ABC-42` (case-insensitive), a `#123` reference within one project, or a `scope:` prefix such as `billing: ...` or `fix(billing): ...`. Bare conventional-commit types (`fix:`, `feat:`, `chore:` ...) are ignored. A group with exactly the members of a group above it is left out. |
+| Same task or PR | Workspaces with the same pull request, or the same token in their name, branch or pull request title: a task ID like `CT-123` or `ABC-42` (case-insensitive), a `#123` reference within one project, or a `scope:` prefix such as `billing: ...` or `fix(billing): ...`. Bare conventional-commit types (`fix:`, `feat:`, `chore:` ...) are ignored. When several of these pick out exactly the same workspaces, one group is shown, named by the strongest: pull request, then task ID, then `#123`, then prefix. A group with exactly the members of a "Spawned together" group is left out. |
 | Labels | Workspaces sharing a label. |
 | Projects | Every project, last. |
 
