@@ -25,6 +25,9 @@ export interface QuickGroupsPanelProps {
   total: number;
   active: QuickGroup | null;
   onSelect(group: QuickGroup | null): void;
+  /** Ids of pinned groups; they are also listed in the leading "Pinned" section. */
+  pinned: ReadonlySet<string>;
+  onTogglePin(id: string): void;
   collapsed: boolean;
   onToggleCollapsed(): void;
   layout: QuickGroupsLayout;
@@ -50,6 +53,8 @@ function SidePanel({
   total,
   active,
   onSelect,
+  pinned,
+  onTogglePin,
   collapsed,
   onToggleCollapsed,
   sideWidth,
@@ -123,6 +128,8 @@ function SidePanel({
                 count={group.keys.size}
                 selected={active?.id === group.id}
                 onPress={() => onSelect(active?.id === group.id ? null : group)}
+                pinned={pinned.has(group.id)}
+                onTogglePin={() => onTogglePin(group.id)}
                 theme={theme}
                 styles={styles}
               />
@@ -134,12 +141,19 @@ function SidePanel({
   );
 }
 
+/**
+ * One panel row. Pressing it picks the group; the pin toggle after the count shows while the row
+ * is hovered, and a long press pins on touch screens.
+ * "All" passes no pin handler and has no toggle.
+ */
 function GroupRow({
   label,
   icon,
   count,
   selected,
   onPress,
+  pinned,
+  onTogglePin,
   theme,
   styles,
 }: {
@@ -148,33 +162,63 @@ function GroupRow({
   count: number;
   selected: boolean;
   onPress(): void;
+  pinned?: boolean;
+  onTogglePin?(): void;
   theme: PluginTheme;
   styles: PanelStyles;
 }) {
+  // Hover is tracked on the whole row so moving onto the pin keeps it shown; while hidden the pin
+  // is disabled, so a tap near the count on a touch screen never pins by accident.
   const [hovered, setHovered] = useState(false);
+  const [pinHovered, setPinHovered] = useState(false);
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${label}, ${count} ${count === 1 ? "workspace" : "workspaces"}`}
-      accessibilityState={{ selected }}
-      onHoverIn={() => setHovered(true)}
-      onHoverOut={() => setHovered(false)}
-      onPress={onPress}
+    <View
+      onPointerEnter={() => setHovered(true)}
+      onPointerLeave={() => {
+        setHovered(false);
+        setPinHovered(false);
+      }}
       style={[styles.row, hovered ? styles.rowHovered : null, selected ? styles.rowSelected : null]}
     >
-      <Icon
-        name={icon}
-        size={13}
-        color={selected ? theme.colors.accent : theme.colors.foregroundMuted}
-      />
-      <Text
-        style={[styles.rowLabel, selected ? styles.rowLabelSelected : null]}
-        numberOfLines={1}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${label}, ${count} ${count === 1 ? "workspace" : "workspaces"}`}
+        accessibilityState={{ selected }}
+        onPress={onPress}
+        onLongPress={onTogglePin}
+        style={styles.rowMain}
       >
-        {label}
-      </Text>
-      <Text style={styles.rowCount}>{count}</Text>
-    </Pressable>
+        <Icon
+          name={icon}
+          size={13}
+          color={selected ? theme.colors.accent : theme.colors.foregroundMuted}
+        />
+        <Text
+          style={[styles.rowLabel, selected ? styles.rowLabelSelected : null]}
+          numberOfLines={1}
+        >
+          {label}
+        </Text>
+        <Text style={styles.rowCount}>{count}</Text>
+      </Pressable>
+      {onTogglePin ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={pinned ? `Unpin ${label}` : `Pin ${label}`}
+          onHoverIn={() => setPinHovered(true)}
+          onHoverOut={() => setPinHovered(false)}
+          disabled={!hovered}
+          onPress={onTogglePin}
+          style={[styles.pinButton, hovered ? null : styles.pinHidden]}
+        >
+          <Icon
+            name={pinned ? "PinOff" : "Pin"}
+            size={12}
+            color={pinHovered ? theme.colors.foreground : theme.colors.foregroundMuted}
+          />
+        </Pressable>
+      ) : null}
+    </View>
   );
 }
 
@@ -183,6 +227,8 @@ function StripPanel({
   total,
   active,
   onSelect,
+  pinned,
+  onTogglePin,
   collapsed,
   onToggleCollapsed,
   theme,
@@ -252,6 +298,8 @@ function StripPanel({
                   icon={group.icon}
                   selected={active?.id === group.id}
                   onPress={() => onSelect(active?.id === group.id ? null : group)}
+                  pinned={pinned.has(group.id)}
+                  onTogglePin={() => onTogglePin(group.id)}
                   theme={theme}
                   styles={styles}
                 />
@@ -270,6 +318,8 @@ function Chip({
   icon,
   selected,
   onPress,
+  pinned,
+  onTogglePin,
   theme,
   styles,
 }: {
@@ -278,6 +328,9 @@ function Chip({
   icon: string;
   selected: boolean;
   onPress(): void;
+  pinned?: boolean;
+  /** Touch screens have no hover, so a chip pins and unpins on a long press. */
+  onTogglePin?(): void;
   theme: PluginTheme;
   styles: PanelStyles;
 }) {
@@ -285,8 +338,12 @@ function Chip({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${label}, ${count} ${count === 1 ? "workspace" : "workspaces"}`}
+      accessibilityHint={
+        onTogglePin ? (pinned ? "Long press to unpin" : "Long press to pin") : undefined
+      }
       accessibilityState={{ selected }}
       onPress={onPress}
+      onLongPress={onTogglePin}
       style={({ pressed }) => [
         styles.chip,
         selected ? styles.chipSelected : null,
@@ -353,11 +410,21 @@ function createStyles(theme: PluginTheme) {
     row: {
       flexDirection: "row",
       alignItems: "center",
-      gap: 8,
       minHeight: 30,
-      paddingHorizontal: 8,
+      paddingLeft: 8,
+      paddingRight: 2,
       borderRadius: 7,
     },
+    rowMain: {
+      flex: 1,
+      minWidth: 0,
+      alignSelf: "stretch",
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+    },
+    pinButton: { width: 24, height: 24, alignItems: "center", justifyContent: "center" },
+    pinHidden: { opacity: 0 },
     rowHovered: { backgroundColor: theme.colors.surface1 },
     rowSelected: { backgroundColor: theme.colors.surface2 },
     rowLabel: { flex: 1, minWidth: 0, color: theme.colors.foreground, fontSize: 13 },

@@ -28,11 +28,16 @@ export interface DashSettingsApi {
   toggleHost(serverId: string): void;
   setLabelKeys(labelKeys: Iterable<string>): void;
   toggleLabel(labelKey: string): void;
-  /** Empties the host, project and label filters in one write. */
+  /** Empties the host, project and label filters and the quick group in one write. */
   clearFilters(): void;
   toggleGroup(group: DashGroup): void;
   quickGroupsCollapsed: boolean;
   toggleQuickGroups(): void;
+  /** The quick group last picked, or null for All; it may no longer exist. */
+  quickGroupId: string | null;
+  setQuickGroupId(id: string | null): void;
+  pinnedQuickGroups: ReadonlySet<string>;
+  togglePinnedQuickGroup(id: string): void;
 }
 
 function errorMessage(cause: unknown): string {
@@ -135,7 +140,14 @@ export function useDashSettings(hostId: string): DashSettingsApi {
     [update],
   );
   const clearFilters = useCallback(
-    () => update((current) => ({ ...current, projectIds: [], hostIds: [], labelKeys: [] })),
+    () =>
+      update((current) => ({
+        ...current,
+        projectIds: [],
+        hostIds: [],
+        labelKeys: [],
+        quickGroupId: null,
+      })),
     [update],
   );
   const toggleGroup = useCallback(
@@ -152,6 +164,25 @@ export function useDashSettings(hostId: string): DashSettingsApi {
   const toggleQuickGroups = useCallback(
     () =>
       update((current) => ({ ...current, quickGroupsCollapsed: !current.quickGroupsCollapsed })),
+    [update],
+  );
+
+  const setQuickGroupId = useCallback(
+    (id: string | null) => update((current) => ({ ...current, quickGroupId: id })),
+    [update],
+  );
+  const pinnedQuickGroups = useMemo(
+    () => new Set(settings.pinnedQuickGroups),
+    [settings.pinnedQuickGroups],
+  );
+  const togglePinnedQuickGroup = useCallback(
+    (id: string) =>
+      update((current) => {
+        const next = new Set(current.pinnedQuickGroups);
+        if (next.has(id)) next.delete(id);
+        else next.add(id);
+        return { ...current, pinnedQuickGroups: [...next] };
+      }),
     [update],
   );
 
@@ -172,5 +203,9 @@ export function useDashSettings(hostId: string): DashSettingsApi {
     toggleGroup,
     quickGroupsCollapsed: settings.quickGroupsCollapsed,
     toggleQuickGroups,
+    quickGroupId: settings.quickGroupId,
+    setQuickGroupId,
+    pinnedQuickGroups,
+    togglePinnedQuickGroup,
   };
 }

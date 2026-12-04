@@ -61,34 +61,40 @@ search.
 
 The **Quick groups** panel lists sets of workspaces that probably belong together, so related
 work can be pulled up with one press. On a wide screen it is a column at the left edge of the
-dash, about a quarter of the screen wide (240–420 px); on a phone or a narrow window it is a horizontally scrolling row of chips above the list.
-Either form folds away with its toggle, and stays folded between opens.
+dash, about a quarter of the screen wide (240–420 px); on a phone or a narrow window it is a
+horizontally scrolling row of chips above the list. Either form folds away with its toggle.
 
 Groups are listed in sections, strongest signal first, and A to Z within a section:
 
 | Section | A group is |
 | --- | --- |
+| Pinned | Every group you pinned, repeated here from its own section. |
 | Spawned together | Workspaces linked by an agent that another workspace's agent started (for example a worktree an agent created and handed work to). Chains are followed, so a parent, child and grandchild form one group, named after the root workspace. |
-| Same task or PR | Workspaces with the same pull request, or the same token in their name, branch or pull request title: a task ID like `CT-123` or `ABC-42` (case-insensitive), a `#123` reference within one project, or a `scope:` prefix such as `billing: ...` or `fix(billing): ...`. Bare conventional-commit types (`fix:`, `feat:`, `chore:` ...) are ignored. When several of these pick out exactly the same workspaces, one group is shown, named by the strongest: pull request, then task ID, then `#123`, then prefix. A group with exactly the members of a "Spawned together" group is left out. |
+| Same task or PR | Workspaces with the same pull request, or the same task ID like `CT-123` or `ABC-42` (case-insensitive) or `#123` reference (within one project) in their name, branch or pull request title, or the same `scope:` prefix at the start of their name, such as `billing: ...` or `fix(billing): ...`. Prefixes are read from the workspace name only, and bare conventional-commit types (`fix:`, `feat:`, `chore:` ...) are ignored. When several of these pick out exactly the same workspaces, one group is shown, named by the strongest: pull request, then task ID, then `#123`, then prefix. A group with exactly the members of a "Spawned together" group is left out. |
 | Labels | Workspaces sharing a label. |
-| Projects | Every project, last. |
+| Projects | Every project, by name, so a repository checked out on several hosts is one group. Listed last. |
 
 Only groups of two or more workspaces are offered, except projects. A workspace can appear in any
 number of groups, and groups can span projects and hosts.
 
 The panel is built from what the host, project and label filters and the search leave, so it
 always matches the feed. Pressing a group narrows the list to its workspaces without changing
-those filters; pressing it again or pressing **All** at the top shows everything again. The
-chosen group is not remembered between opens, and a group the filters dissolve stops narrowing
-the list.
+those filters; pressing it again or pressing **All** at the top shows everything again. A group
+the filters dissolve stops narrowing the list.
+
+To pin a group, hover its row and press the pin next to the count (on a touch screen, long-press
+the row or chip); press the crossed-out pin, or long-press again, to unpin. A pinned group whose
+workspaces are all gone simply does not show until they come back.
 
 Parent links come from the `paseo.parent-agent-id` label Paseo puts on agents another agent
 started; a link is lost once the parent agent is archived.
 
 ## Remembered settings
 
-The host, project and label choices, the folded groups and the folded quick-groups panel are
-remembered between opens and across app restarts. They are stored per daemon by the plugin's server entry under
+The host, project and label choices, the folded groups, the folded quick-groups panel, the picked
+quick group and the pinned ones are remembered between opens and across app restarts; a remembered
+group that no longer exists falls back to All. They are stored per daemon by the plugin's server
+entry under
 `$PASEO_HOME/plugin-data/agents-dash-list/settings.json`, so every client of that daemon opens the
 dash the way it was left.
 

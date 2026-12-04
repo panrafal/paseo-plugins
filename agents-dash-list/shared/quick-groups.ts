@@ -8,14 +8,18 @@ import { type DashWorkspace, dashWorkspaceKey, labelKey } from "./model";
  *
  * Sections come strongest signal first: workspaces one spawned from another, then workspaces that
  * share a pull request or a task-like token, then labels, then projects. Groups inside a section
- * are sorted A to Z. Pure, so both runtimes and tests can import it.
+ * are sorted A to Z. Groups the user pinned are repeated in a "Pinned" section above them all.
+ * Pure, so both runtimes and tests can import it.
  */
 
 export const QUICK_GROUP_KINDS = ["family", "shared", "label", "project"] as const;
 
 export type QuickGroupKind = (typeof QUICK_GROUP_KINDS)[number];
 
-export const QUICK_GROUP_SECTION_LABELS: Record<QuickGroupKind, string> = {
+export type QuickGroupSectionKind = "pinned" | QuickGroupKind;
+
+export const QUICK_GROUP_SECTION_LABELS: Record<QuickGroupSectionKind, string> = {
+  pinned: "Pinned",
   family: "Spawned together",
   shared: "Same task or PR",
   label: "Labels",
@@ -34,7 +38,7 @@ export interface QuickGroup {
 }
 
 export interface QuickGroupSection {
-  kind: QuickGroupKind;
+  kind: QuickGroupSectionKind;
   groups: readonly QuickGroup[];
 }
 
@@ -83,20 +87,22 @@ export function workspaceTokens(workspace: DashWorkspace): Token[] {
       const id = `${match[1]}-${match[2]}`.toUpperCase();
       tokens.set(`task:${id}`, { id: `task:${id}`, label: id, icon: "Hash" });
     }
-    // A bare number only means something inside one repository.
+    // A bare number only means something inside one repository (by name, as projects are).
     for (const match of text.matchAll(HASH_REF_PATTERN)) {
-      const id = `task:${workspace.projectId}#${match[1]}`;
+      const id = `task:${projectKey(workspace)}#${match[1]}`;
       tokens.set(id, { id, label: `#${match[1]} · ${workspace.projectName}`, icon: "Hash" });
     }
   }
-  for (const text of [workspace.name, workspace.pullRequest?.title ?? ""]) {
-    const match = COLON_PREFIX_PATTERN.exec(text);
-    if (!match) continue;
+  // Only the name the row shows: a `feat(auth):` buried in a pull request title would group
+  // workspaces with nothing visibly in common.
+  const match = COLON_PREFIX_PATTERN.exec(workspace.name);
+  if (match) {
     const scope = match[2] ?? (GENERIC_PREFIXES.has(match[1]!.toLowerCase()) ? null : match[1]);
     // `CT-123: ...` is a task ID, already collected above.
-    if (!scope || TASK_ID_ONLY.test(scope)) continue;
-    const key = scope.toLowerCase();
-    tokens.set(`prefix:${key}`, { id: `prefix:${key}`, label: `${scope}:`, icon: "Tag" });
+    if (scope && !TASK_ID_ONLY.test(scope)) {
+      const key = scope.toLowerCase();
+      tokens.set(`prefix:${key}`, { id: `prefix:${key}`, label: `${scope}:`, icon: "Tag" });
+    }
   }
   return [...tokens.values()];
 }
@@ -168,6 +174,9 @@ function familyGroups(workspaces: readonly DashWorkspace[]): QuickGroup[] {
   const groups: QuickGroup[] = [];
   for (const members of byRoot.values()) {
     if (members.length < 2) continue;
+    // Sorted so the name and id do not depend on the feed's order, which shifts with every
+    // status change; a stored or active group must keep its id.
+    members.sort((a, b) => dashWorkspaceKey(a).localeCompare(dashWorkspaceKey(b)));
     // Named after the root workspace, or, when it is hidden, a member whose parent is hidden.
     const keys = new Set(members.map(dashWorkspaceKey));
     const head =
@@ -218,7 +227,7 @@ function sharedGroups(
   // Strongest token first, so when two tokens pick out the same workspaces the task ID or PR
   // names the group rather than a `test:`-style prefix that happens to coincide.
   const ranked = [...buckets.values()].sort(
-    (a, b) => tokenRank(a.token.id) - tokenRank(b.token.id),
+    (a, b) => tokenRank(a.token.id) - tokenRank(b.token.id) || a.token.id.localeCompare(b.token.id),
   );
   for (const { token, keys } of ranked) {
     if (keys.size < 2) continue;
@@ -251,34 +260,35 @@ function labelGroups(workspaces: readonly DashWorkspace[]): QuickGroup[] {
   return sortByLabel(groups);
 }
 
+/** Projects match by name, so one repository checked out on several hosts is one group. */
+function projectKey(workspace: Pick<DashWorkspace, "projectName">): string {
+  return workspace.projectName.replace(/\s+/g, " ").trim().toLowerCase();
+}
+
 function projectGroups(workspaces: readonly DashWorkspace[]): QuickGroup[] {
-  const buckets = new Map<string, { name: string; rootPath: string; keys: Set<string> }>();
+  const buckets = new Map<string, { name: string; keys: Set<string> }>();
   for (const workspace of workspaces) {
-    const bucket = buckets.get(workspace.projectId) ?? {
-      name: workspace.projectName,
-      rootPath: workspace.projectRootPath,
-      keys: new Set<string>(),
-    };
+    const key = projectKey(workspace);
+    const bucket = buckets.get(key) ?? { name: workspace.projectName, keys: new Set<string>() };
     bucket.keys.add(dashWorkspaceKey(workspace));
-    buckets.set(workspace.projectId, bucket);
+    buckets.set(key, bucket);
   }
-  const nameCounts = new Map<string, number>();
-  for (const { name } of buckets.values()) nameCounts.set(name, (nameCounts.get(name) ?? 0) + 1);
   const groups: QuickGroup[] = [];
-  for (const [projectId, { name, rootPath, keys }] of buckets) {
-    groups.push({
-      id: `project:${projectId}`,
-      kind: "project",
-      label: (nameCounts.get(name) ?? 0) > 1 ? `${name} (${rootPath})` : name,
-      icon: "FolderGit2",
-      keys,
-    });
+  for (const [key, { name, keys }] of buckets) {
+    groups.push({ id: `project:${key}`, kind: "project", label: name, icon: "FolderGit2", keys });
   }
   return sortByLabel(groups);
 }
 
-/** Every quick group among `workspaces`, by section; empty sections are left out. */
-export function buildQuickGroups(workspaces: readonly DashWorkspace[]): QuickGroupSection[] {
+/**
+ * Every quick group among `workspaces`, by section; empty sections are left out. Pinned groups
+ * that exist among them are copied, A to Z, into a leading "Pinned" section; a pin whose group the
+ * filters dissolved simply does not show.
+ */
+export function buildQuickGroups(
+  workspaces: readonly DashWorkspace[],
+  pinnedIds: ReadonlySet<string> = new Set(),
+): QuickGroupSection[] {
   const family = familyGroups(workspaces);
   const sections: QuickGroupSection[] = [
     { kind: "family", groups: family },
@@ -286,5 +296,23 @@ export function buildQuickGroups(workspaces: readonly DashWorkspace[]): QuickGro
     { kind: "label", groups: labelGroups(workspaces) },
     { kind: "project", groups: projectGroups(workspaces) },
   ];
-  return sections.filter((section) => section.groups.length > 0);
+  const pinned = sortByLabel(
+    sections.flatMap((section) => section.groups.filter((group) => pinnedIds.has(group.id))),
+  );
+  return [{ kind: "pinned" as const, groups: pinned }, ...sections].filter(
+    (section) => section.groups.length > 0,
+  );
+}
+
+/** The group with `id`, wherever it is listed, or null. */
+export function findQuickGroup(
+  sections: readonly QuickGroupSection[],
+  id: string | null,
+): QuickGroup | null {
+  if (id === null) return null;
+  for (const section of sections) {
+    const found = section.groups.find((group) => group.id === id);
+    if (found) return found;
+  }
+  return null;
 }

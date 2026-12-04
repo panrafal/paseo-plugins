@@ -38,7 +38,7 @@ import {
   quickActionsFor,
   searchTerms,
 } from "../shared/model";
-import { type QuickGroup, buildQuickGroups } from "../shared/quick-groups";
+import { type QuickGroup, buildQuickGroups, findQuickGroup } from "../shared/quick-groups";
 import { BulkActionBar, type LabelOption } from "./bulk-actions";
 import { type CheckState, Checkbox } from "./checkbox";
 import { Dropdown, type DropdownOption } from "./dropdown";
@@ -220,23 +220,25 @@ export function DashSurface({ theme, host, layout, navigation }: PluginSurfacePr
     );
   }, [baseModel, selectedLabels, terms]);
 
+  const pinnedQuickGroups = settings.pinnedQuickGroups;
   const quickSections = useMemo(
-    () => buildQuickGroups(filteredModel.groups.flatMap((entry) => entry.workspaces)),
-    [filteredModel],
+    () =>
+      buildQuickGroups(
+        filteredModel.groups.flatMap((entry) => entry.workspaces),
+        pinnedQuickGroups,
+      ),
+    [filteredModel, pinnedQuickGroups],
   );
-  const [quickGroupId, setQuickGroupId] = useState<string | null>(null);
-  // A group the filters dissolved stops narrowing the list rather than emptying it.
-  const quickGroup = useMemo(() => {
-    if (quickGroupId === null) return null;
-    for (const section of quickSections) {
-      const found = section.groups.find((group) => group.id === quickGroupId);
-      if (found) return found;
-    }
-    return null;
-  }, [quickSections, quickGroupId]);
+  // The stored pick comes back with the dash; a group the filters dissolved, or that no longer
+  // exists, stops narrowing the list rather than emptying it.
+  const quickGroup = useMemo(
+    () => findQuickGroup(quickSections, settings.quickGroupId),
+    [quickSections, settings.quickGroupId],
+  );
+  const setQuickGroupId = settings.setQuickGroupId;
   const selectQuickGroup = useCallback(
     (group: QuickGroup | null) => setQuickGroupId(group?.id ?? null),
-    [],
+    [setQuickGroupId],
   );
   const model = useMemo(
     () =>
@@ -341,6 +343,8 @@ export function DashSurface({ theme, host, layout, navigation }: PluginSurfacePr
         total={filteredModel.total}
         active={quickGroup}
         onSelect={selectQuickGroup}
+        pinned={pinnedQuickGroups}
+        onTogglePin={settings.togglePinnedQuickGroup}
         collapsed={settings.quickGroupsCollapsed}
         onToggleCollapsed={settings.toggleQuickGroups}
         layout={quickLayout}
@@ -481,7 +485,6 @@ export function DashSurface({ theme, host, layout, navigation }: PluginSurfacePr
                   onPress={() => {
                     settings.clearFilters();
                     setSearch("");
-                    setQuickGroupId(null);
                   }}
                   style={({ pressed }) => [styles.retry, pressed ? styles.retryPressed : null]}
                 >
