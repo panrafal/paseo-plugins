@@ -88,6 +88,10 @@ const QUICK_GROUPS_SIDE_MIN_WIDTH = 720;
 const QUICK_GROUPS_SIDE_SHARE = 0.24;
 const QUICK_GROUPS_SIDE_MIN = 240;
 const QUICK_GROUPS_SIDE_MAX = 420;
+/** Above the list, the group list takes this share of the screen height, within these bounds. */
+const QUICK_GROUPS_TOP_SHARE = 0.28;
+const QUICK_GROUPS_TOP_MIN = 140;
+const QUICK_GROUPS_TOP_MAX = 360;
 
 export function DashSurface({ theme, host, layout, navigation }: PluginSurfaceProps) {
   const paseo = usePaseo();
@@ -250,16 +254,19 @@ export function DashSurface({ theme, host, layout, navigation }: PluginSurfacePr
     [filteredModel, quickGroup],
   );
 
-  const [screenWidth, setScreenWidth] = useState(0);
-  const onScreenLayout = useCallback(
-    (event: LayoutChangeEvent) => setScreenWidth(event.nativeEvent.layout.width),
-    [],
-  );
-  // Before the first measurement a desktop screen is assumed wide, so it does not flash the strip.
+  const [screenSize, setScreenSize] = useState({ width: 0, height: 0 });
+  const onScreenLayout = useCallback((event: LayoutChangeEvent) => {
+    const { width, height } = event.nativeEvent.layout;
+    setScreenSize((current) =>
+      current.width === width && current.height === height ? current : { width, height },
+    );
+  }, []);
+  const screenWidth = screenSize.width;
+  // Before the first measurement a desktop screen is assumed wide, so it does not flash the top band.
   const quickLayout =
     !layout.compact && (screenWidth === 0 || screenWidth >= QUICK_GROUPS_SIDE_MIN_WIDTH)
       ? "side"
-      : "strip";
+      : "top";
   const quickSideWidth = Math.round(
     Math.min(
       QUICK_GROUPS_SIDE_MAX,
@@ -349,6 +356,12 @@ export function DashSurface({ theme, host, layout, navigation }: PluginSurfacePr
         onToggleCollapsed={settings.toggleQuickGroups}
         layout={quickLayout}
         sideWidth={quickSideWidth}
+        topHeight={Math.round(
+          Math.min(
+            QUICK_GROUPS_TOP_MAX,
+            Math.max(QUICK_GROUPS_TOP_MIN, (screenSize.height || 700) * QUICK_GROUPS_TOP_SHARE),
+          ),
+        )}
         theme={theme}
       />
     );
@@ -438,7 +451,7 @@ export function DashSurface({ theme, host, layout, navigation }: PluginSurfacePr
         />
       </View>
 
-      {quickLayout === "strip" ? quickPanel : null}
+      {quickLayout === "top" ? quickPanel : null}
 
       <View style={styles.body}>
         {quickLayout === "side" ? quickPanel : null}

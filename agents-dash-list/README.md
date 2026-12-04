@@ -61,8 +61,9 @@ search.
 
 The **Quick groups** panel lists sets of workspaces that probably belong together, so related
 work can be pulled up with one press. On a wide screen it is a column at the left edge of the
-dash, about a quarter of the screen wide (240–420 px); on a phone or a narrow window it is a
-horizontally scrolling row of chips above the list. Either form folds away with its toggle.
+dash, about a quarter of the screen wide (240–420 px); on a phone or a narrow window the same
+list scrolls in a band above the workspaces, about a quarter of the screen tall (140–360 px).
+Either form folds away with its toggle.
 
 Groups are listed in sections, strongest signal first, and A to Z within a section:
 
@@ -83,7 +84,7 @@ those filters; pressing it again or pressing **All** at the top shows everything
 the filters dissolve stops narrowing the list.
 
 To pin a group, hover its row and press the pin next to the count (on a touch screen, long-press
-the row or chip); press the crossed-out pin, or long-press again, to unpin. A pinned group whose
+the row); press the crossed-out pin, or long-press again, to unpin. A pinned group whose
 workspaces are all gone simply does not show until they come back.
 
 Parent links come from the `paseo.parent-agent-id` label Paseo puts on agents another agent

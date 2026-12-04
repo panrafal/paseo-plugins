@@ -12,12 +12,12 @@ import {
  * The quick-groups panel: "All" and every group the filtered feed falls into, by section. Picking
  * one narrows the list below without touching the stored filters; picking "All" undoes it.
  *
- * `side` draws a column at the left edge of a wide screen that folds to a narrow strip; `strip`
- * draws one horizontally scrolling row of chips above the list for narrow screens, folding to its
- * heading.
+ * `side` draws a column at the left edge of a wide screen that folds to a narrow strip; `top`
+ * draws the same vertical list as a scrolling band above the feed on narrow screens, folding to
+ * its heading.
  */
 
-export type QuickGroupsLayout = "side" | "strip";
+export type QuickGroupsLayout = "side" | "top";
 
 export interface QuickGroupsPanelProps {
   sections: readonly QuickGroupSection[];
@@ -33,6 +33,8 @@ export interface QuickGroupsPanelProps {
   layout: QuickGroupsLayout;
   /** Column width in `side` layout. */
   sideWidth: number;
+  /** Height of the scrolling list in `top` layout. */
+  topHeight: number;
   theme: PluginTheme;
 }
 
@@ -42,7 +44,7 @@ export function QuickGroupsPanel(props: QuickGroupsPanelProps) {
   return layout === "side" ? (
     <SidePanel {...props} styles={styles} />
   ) : (
-    <StripPanel {...props} styles={styles} />
+    <TopPanel {...props} styles={styles} />
   );
 }
 
@@ -105,39 +107,69 @@ function SidePanel({
           <Icon name="PanelLeftClose" size={15} color={theme.colors.foregroundMuted} />
         </Pressable>
       </View>
-      <ScrollView style={styles.sideScroll} contentContainerStyle={styles.sideContent}>
-        <GroupRow
-          label="All"
-          icon="LayoutList"
-          count={total}
-          selected={active === null}
-          onPress={() => onSelect(null)}
+      <ScrollView style={styles.sideScroll} contentContainerStyle={styles.listContent}>
+        <GroupList
+          sections={sections}
+          total={total}
+          active={active}
+          onSelect={onSelect}
+          pinned={pinned}
+          onTogglePin={onTogglePin}
           theme={theme}
           styles={styles}
         />
-        {sections.map((section) => (
-          <View key={section.kind} style={styles.section}>
-            <Text style={styles.sectionLabel} numberOfLines={1}>
-              {QUICK_GROUP_SECTION_LABELS[section.kind]}
-            </Text>
-            {section.groups.map((group) => (
-              <GroupRow
-                key={group.id}
-                label={group.label}
-                icon={group.icon}
-                count={group.keys.size}
-                selected={active?.id === group.id}
-                onPress={() => onSelect(active?.id === group.id ? null : group)}
-                pinned={pinned.has(group.id)}
-                onTogglePin={() => onTogglePin(group.id)}
-                theme={theme}
-                styles={styles}
-              />
-            ))}
-          </View>
-        ))}
       </ScrollView>
     </View>
+  );
+}
+
+/** "All" and every section's rows; shared by both layouts. */
+function GroupList({
+  sections,
+  total,
+  active,
+  onSelect,
+  pinned,
+  onTogglePin,
+  theme,
+  styles,
+}: Pick<
+  QuickGroupsPanelProps,
+  "sections" | "total" | "active" | "onSelect" | "pinned" | "onTogglePin" | "theme"
+> & { styles: PanelStyles }) {
+  return (
+    <>
+      <GroupRow
+        label="All"
+        icon="LayoutList"
+        count={total}
+        selected={active === null}
+        onPress={() => onSelect(null)}
+        theme={theme}
+        styles={styles}
+      />
+      {sections.map((section) => (
+        <View key={section.kind} style={styles.section}>
+          <Text style={styles.sectionLabel} numberOfLines={1}>
+            {QUICK_GROUP_SECTION_LABELS[section.kind]}
+          </Text>
+          {section.groups.map((group) => (
+            <GroupRow
+              key={group.id}
+              label={group.label}
+              icon={group.icon}
+              count={group.keys.size}
+              selected={active?.id === group.id}
+              onPress={() => onSelect(active?.id === group.id ? null : group)}
+              pinned={pinned.has(group.id)}
+              onTogglePin={() => onTogglePin(group.id)}
+              theme={theme}
+              styles={styles}
+            />
+          ))}
+        </View>
+      ))}
+    </>
   );
 }
 
@@ -222,7 +254,7 @@ function GroupRow({
   );
 }
 
-function StripPanel({
+function TopPanel({
   sections,
   total,
   active,
@@ -231,18 +263,19 @@ function StripPanel({
   onTogglePin,
   collapsed,
   onToggleCollapsed,
+  topHeight,
   theme,
   styles,
 }: QuickGroupsPanelProps & { styles: PanelStyles }) {
   return (
-    <View style={styles.strip}>
-      <View style={styles.stripHeader}>
+    <View style={styles.top}>
+      <View style={styles.topHeader}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={collapsed ? "Show quick groups" : "Hide quick groups"}
           accessibilityState={{ expanded: !collapsed }}
           onPress={onToggleCollapsed}
-          style={styles.stripToggle}
+          style={styles.topToggle}
         >
           <Icon
             name={collapsed ? "ChevronRight" : "ChevronDown"}
@@ -253,7 +286,7 @@ function StripPanel({
             Quick groups
           </Text>
           {collapsed && active ? (
-            <Text style={styles.stripActive} numberOfLines={1}>
+            <Text style={styles.topActive} numberOfLines={1}>
               · {active.label}
             </Text>
           ) : null}
@@ -271,95 +304,20 @@ function StripPanel({
         ) : null}
       </View>
       {collapsed ? null : (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.stripContent}
-        >
-          <Chip
-            label="All"
-            count={total}
-            icon="LayoutList"
-            selected={active === null}
-            onPress={() => onSelect(null)}
+        <ScrollView style={{ height: topHeight }} contentContainerStyle={styles.listContent}>
+          <GroupList
+            sections={sections}
+            total={total}
+            active={active}
+            onSelect={onSelect}
+            pinned={pinned}
+            onTogglePin={onTogglePin}
             theme={theme}
             styles={styles}
           />
-          {sections.map((section) => (
-            <View key={section.kind} style={styles.stripSection}>
-              <Text style={styles.stripSectionLabel}>
-                {QUICK_GROUP_SECTION_LABELS[section.kind]}
-              </Text>
-              {section.groups.map((group) => (
-                <Chip
-                  key={group.id}
-                  label={group.label}
-                  count={group.keys.size}
-                  icon={group.icon}
-                  selected={active?.id === group.id}
-                  onPress={() => onSelect(active?.id === group.id ? null : group)}
-                  pinned={pinned.has(group.id)}
-                  onTogglePin={() => onTogglePin(group.id)}
-                  theme={theme}
-                  styles={styles}
-                />
-              ))}
-            </View>
-          ))}
         </ScrollView>
       )}
     </View>
-  );
-}
-
-function Chip({
-  label,
-  count,
-  icon,
-  selected,
-  onPress,
-  pinned,
-  onTogglePin,
-  theme,
-  styles,
-}: {
-  label: string;
-  count: number;
-  icon: string;
-  selected: boolean;
-  onPress(): void;
-  pinned?: boolean;
-  /** Touch screens have no hover, so a chip pins and unpins on a long press. */
-  onTogglePin?(): void;
-  theme: PluginTheme;
-  styles: PanelStyles;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${label}, ${count} ${count === 1 ? "workspace" : "workspaces"}`}
-      accessibilityHint={
-        onTogglePin ? (pinned ? "Long press to unpin" : "Long press to pin") : undefined
-      }
-      accessibilityState={{ selected }}
-      onPress={onPress}
-      onLongPress={onTogglePin}
-      style={({ pressed }) => [
-        styles.chip,
-        selected ? styles.chipSelected : null,
-        pressed ? styles.chipPressed : null,
-      ]}
-    >
-      <Icon
-        name={icon}
-        size={12}
-        color={selected ? theme.colors.accent : theme.colors.foregroundMuted}
-      />
-      <Text style={[styles.chipLabel, selected ? styles.rowLabelSelected : null]} numberOfLines={1}>
-        {label}
-      </Text>
-      <Text style={styles.rowCount}>{count}</Text>
-    </Pressable>
   );
 }
 
@@ -398,7 +356,7 @@ function createStyles(theme: PluginTheme) {
     },
     iconButton: { width: 28, height: 28, alignItems: "center", justifyContent: "center" },
     sideScroll: { flex: 1 },
-    sideContent: { paddingHorizontal: 8, paddingBottom: 16, gap: 2 },
+    listContent: { paddingHorizontal: 8, paddingBottom: 12, gap: 2 },
     section: { gap: 2, marginTop: 10 },
     sectionLabel: {
       color: theme.colors.foregroundMuted,
@@ -435,41 +393,22 @@ function createStyles(theme: PluginTheme) {
       fontVariant: ["tabular-nums"],
     },
 
-    strip: {
+    top: {
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: theme.colors.border,
-      paddingBottom: 6,
     },
-    stripHeader: {
+    topHeader: {
       flexDirection: "row",
       alignItems: "center",
       paddingHorizontal: 16,
       minHeight: 32,
     },
-    stripToggle: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 6 },
-    stripActive: {
+    topToggle: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 6 },
+    topActive: {
       flexShrink: 1,
       color: theme.colors.foreground,
       fontSize: 12,
       fontWeight: "600",
     },
-    stripContent: { paddingHorizontal: 16, gap: 6, alignItems: "center" },
-    stripSection: { flexDirection: "row", alignItems: "center", gap: 6, marginLeft: 6 },
-    stripSectionLabel: { color: theme.colors.foregroundMuted, fontSize: 11, fontWeight: "600" },
-    chip: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 6,
-      height: 30,
-      maxWidth: 220,
-      paddingHorizontal: 10,
-      borderRadius: 15,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: theme.colors.border,
-      backgroundColor: theme.colors.surface1,
-    },
-    chipSelected: { borderColor: theme.colors.accent, backgroundColor: theme.colors.surface2 },
-    chipPressed: { opacity: 0.8 },
-    chipLabel: { flexShrink: 1, color: theme.colors.foreground, fontSize: 13 },
   });
 }

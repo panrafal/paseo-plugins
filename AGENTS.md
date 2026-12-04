@@ -19,7 +19,7 @@ Current plugins:
   from every configured host in one feed, grouped by status (waiting, unread, in progress, failing,
   approved, idle, closed), with host, project and label filters, a search box, per-row host labels,
   quick archive and mark-as-unread actions, and row checkboxes for bulk label edits and archiving.
-  A quick-groups panel (left column on wide screens, chip row on narrow ones) offers related
+  A quick-groups panel (left column on wide screens, scrolling band above the list on narrow ones) offers related
   workspaces — spawned from one another, sharing a PR, task ID or prefix, a label, or a project —
   as one-press narrowing that leaves the stored filters alone.
   Label edits use the SDK workspace handle's `setLabel` (Paseo 0.16.0+), detected at runtime so
