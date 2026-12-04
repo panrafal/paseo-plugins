@@ -31,6 +31,8 @@ export interface DashSettingsApi {
   /** Empties the host, project and label filters in one write. */
   clearFilters(): void;
   toggleGroup(group: DashGroup): void;
+  quickGroupsCollapsed: boolean;
+  toggleQuickGroups(): void;
 }
 
 function errorMessage(cause: unknown): string {
@@ -147,6 +149,12 @@ export function useDashSettings(hostId: string): DashSettingsApi {
     [update],
   );
 
+  const toggleQuickGroups = useCallback(
+    () =>
+      update((current) => ({ ...current, quickGroupsCollapsed: !current.quickGroupsCollapsed })),
+    [update],
+  );
+
   return {
     settings,
     ready: query.data !== undefined,
@@ -162,5 +170,7 @@ export function useDashSettings(hostId: string): DashSettingsApi {
     toggleLabel,
     clearFilters,
     toggleGroup,
+    quickGroupsCollapsed: settings.quickGroupsCollapsed,
+    toggleQuickGroups,
   };
 }

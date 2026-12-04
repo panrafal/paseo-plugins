@@ -57,10 +57,38 @@ While anything narrows the feed the count in the header reads `12 of 61 workspac
 picker clears that picker, and "Clear filters" on the empty screen clears every filter and the
 search.
 
+## Quick groups
+
+The **Quick groups** panel lists sets of workspaces that probably belong together, so related
+work can be pulled up with one press. On a wide screen it is a column at the right edge of the
+dash; on a phone or a narrow window it is a horizontally scrolling row of chips above the list.
+Either form folds away with its toggle, and stays folded between opens.
+
+Groups are listed in sections, strongest signal first, and A to Z within a section:
+
+| Section | A group is |
+| --- | --- |
+| Spawned together | Workspaces linked by an agent that another workspace's agent started (for example a worktree an agent created and handed work to). Chains are followed, so a parent, child and grandchild form one group, named after the root workspace. |
+| Same task or PR | Workspaces with the same pull request, or the same token in their name, branch or pull request title: a task ID like `CT-123` or `ABC-42` (case-insensitive), a `#123` reference within one project, or a `scope:` prefix such as `billing: ...` or `fix(billing): ...`. Bare conventional-commit types (`fix:`, `feat:`, `chore:` ...) are ignored. A group with exactly the members of a group above it is left out. |
+| Labels | Workspaces sharing a label. |
+| Projects | Every project, last. |
+
+Only groups of two or more workspaces are offered, except projects. A workspace can appear in any
+number of groups, and groups can span projects and hosts.
+
+The panel is built from what the host, project and label filters and the search leave, so it
+always matches the feed. Pressing a group narrows the list to its workspaces without changing
+those filters; pressing it again or pressing **All** at the top shows everything again. The
+chosen group is not remembered between opens, and a group the filters dissolve stops narrowing
+the list.
+
+Parent links come from the `paseo.parent-agent-id` label Paseo puts on agents another agent
+started; a link is lost once the parent agent is archived.
+
 ## Remembered settings
 
-The host, project and label choices and the folded groups are remembered between opens and across
-app restarts. They are stored per daemon by the plugin's server entry under
+The host, project and label choices, the folded groups and the folded quick-groups panel are
+remembered between opens and across app restarts. They are stored per daemon by the plugin's server entry under
 `$PASEO_HOME/plugin-data/agents-dash-list/settings.json`, so every client of that daemon opens the
 dash the way it was left.
 

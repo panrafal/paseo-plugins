@@ -11,7 +11,7 @@ import {
 import { paseoHome } from "./paseo-home";
 
 /**
- * The dash's viewing preferences (host, project and label filters, folded groups). Plugins have no
+ * The dash's viewing preferences (host, project and label filters, folded groups and quick-groups panel). Plugins have no
  * client-side storage, so they live next to the unread marks under `$PASEO_HOME` and survive app
  * restarts.
  */
@@ -44,6 +44,7 @@ export function writeDashSettings(input: RpcInput<typeof setDashSettings>): Prom
       hostIds: [...new Set(input.hostIds)],
       labelKeys: [...new Set(input.labelKeys)],
       collapsedGroups: [...new Set(input.collapsedGroups)],
+      quickGroupsCollapsed: input.quickGroupsCollapsed,
     };
     await persistSettings(settings);
     return settings;

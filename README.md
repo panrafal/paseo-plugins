@@ -32,7 +32,9 @@ Then `paseo plugin ls` should show `running`. After source edits: `npm run typec
 [`agents-dash-list`](./agents-dash-list) — a sidebar list of workspaces from every configured host,
 grouped by what needs you: waiting, unread, in progress, failing, approved, idle, merged or closed.
 Search the feed, filter by host, project, or label, archive or mark unread from the row, and
-select rows to add or remove labels or archive them together.
+select rows to add or remove labels or archive them together. A quick-groups panel offers related
+workspaces — spawned from one another, sharing a PR, task ID or prefix, a label, or a project — to
+narrow the list with one press.
 
 ![Agents dash](./agents-dash-list/images/agents-dash-list.png)
 

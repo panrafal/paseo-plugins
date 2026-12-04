@@ -81,8 +81,8 @@ export const setUnreadMark = defineRpc({
 });
 
 /**
- * Viewing preferences the dash keeps between opens: which hosts, projects and labels are shown and which
- * groups are folded shut. Stored by the plugin's server entry next to the unread marks, so they
+ * Viewing preferences the dash keeps between opens: which hosts, projects and labels are shown, which
+ * groups are folded shut and whether the quick-groups panel is. Stored by the plugin's server entry next to the unread marks, so they
  * follow the daemon the dash was opened on rather than the device it is drawn on.
  */
 export const DashSettingsSchema = z.object({
@@ -99,6 +99,8 @@ export const DashSettingsSchema = z.object({
    */
   labelKeys: z.array(z.string().min(1).max(200)).max(200).default([]),
   collapsedGroups: z.array(z.enum(DASH_GROUPS)).max(DASH_GROUPS.length),
+  /** Whether the quick-groups panel is folded shut. Optional on the way in like `hostIds`. */
+  quickGroupsCollapsed: z.boolean().default(false),
 });
 
 export type DashSettings = z.infer<typeof DashSettingsSchema>;
@@ -108,6 +110,7 @@ export const DEFAULT_DASH_SETTINGS: DashSettings = {
   hostIds: [],
   labelKeys: [],
   collapsedGroups: [],
+  quickGroupsCollapsed: false,
 };
 
 export const getDashSettings = defineRpc({

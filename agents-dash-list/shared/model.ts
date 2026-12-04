@@ -141,6 +141,11 @@ export interface DashWorkspace {
   pullRequest: DashPullRequest | null;
   /** Root agents in this workspace, most important first. */
   agents: readonly DashAgent[];
+  /**
+   * Ids of other workspaces on the same host whose agents started agents here: the workspace was
+   * spawned from them. Only live parent agents are known; an archived parent leaves no link.
+   */
+  parentWorkspaceIds: readonly string[];
   group: DashGroup;
   /** Epoch milliseconds of the latest activity across the workspace and its agents. */
   lastActivityAt: number;
@@ -434,8 +439,15 @@ function collectHost(
   }
 
   const agentsByWorkspace = new Map<string, DashAgent[]>();
+  const parentsByWorkspace = new Map<string, Set<string>>();
   for (const agent of agentsById.values()) {
     if (!agent.workspaceId || !isWorkspaceRootAgent(agent, agentsById)) continue;
+    const parentWorkspaceId = agentsById.get(getParentAgentId(agent) ?? "")?.workspaceId;
+    if (parentWorkspaceId && parentWorkspaceId !== agent.workspaceId) {
+      const parents = parentsByWorkspace.get(agent.workspaceId) ?? new Set<string>();
+      parents.add(parentWorkspaceId);
+      parentsByWorkspace.set(agent.workspaceId, parents);
+    }
     const list = agentsByWorkspace.get(agent.workspaceId) ?? [];
     list.push(toDashAgent(agent));
     agentsByWorkspace.set(agent.workspaceId, list);
@@ -480,6 +492,7 @@ function collectHost(
       ),
       pullRequest,
       agents,
+      parentWorkspaceIds: [...(parentsByWorkspace.get(workspace.id) ?? [])],
       group,
       lastActivityAt: activityAt,
       unreadMarkedAt: unreadMarked && mark ? mark : null,
