@@ -22,12 +22,16 @@ Changing a filter or the search starts again from the first 50. Each card carrie
    when the workspace or its project is archived, and how long ago anything in it last moved.
    Below, each with a small icon: project, branch, worktree name, agent count, and labels. Pressing the head opens
    the workspace; for an archived one Paseo shows its recovery screen and offers to unarchive.
+   Its **⋮** button (shown on hover, always on phones) copies the workspace ID, its path, or its
+   branch name.
 2. **Agent rows** — one per agent, archived ones included: a status glyph (a spinner while
    running), the title, an `archived` badge, the last activity, and under it, each with a small
    icon, provider, model, and last status.
    Pressing an active row opens the agent. Pressing an archived row asks whether to restore it.
    **Restore and open** restores its provider session, then opens that agent; **Cancel** leaves
    it archived. A failed restore shows an error and keeps the dialog open for retry.
+   The **⋮** button at the right of a row (shown on hover, always on phones) opens the row's
+   actions: **Copy agent ID** copies the agent's ID to the clipboard.
    A card shows its first 20 agents; **Show more** under them adds the next 20.
 
 Agents whose workspace record no longer exists are grouped under a "Workspace record missing"
@@ -166,6 +170,8 @@ searches those files directly:
   The CLI must be available as `paseo` or through `PASEO_CLI_PATH`.
 
 ## Install
+
+Requires Paseo 0.11.4 or newer.
 
 ```bash
 paseo plugin add panrafal/paseo-plugins:agents-history
