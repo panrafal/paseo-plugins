@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { createReadStream } from "node:fs";
+import { open, type FileHandle } from "node:fs/promises";
 import { emptyMetrics, addMetrics, type Bucket, type Metrics, type MetricKey } from "../shared/schema";
 import { estimateCost } from "../shared/pricing";
 
@@ -314,42 +314,127 @@ export class TranscriptParser {
       addMetrics(bucket.metrics, entry.metrics);
       for (const [tool, count] of Object.entries(entry.tools)) bucket.tools[tool] = (bucket.tools[tool] ?? 0) + count;
     }
-    if (!this.validRecords) this.warn("No readable transcript records.");
-    if (![...buckets.values()].some((bucket) => bucket.metrics.inputTokens !== null)) this.warn("No token usage records found; token and cost measurements are unknown.");
-    this.result.buckets = [...buckets.values()].sort(compareBuckets);
-    this.result.warnings = [...this.warnings];
-    return this.result;
+    // finish() may run again after more records arrive, so these derived warnings stay out of the persistent set.
+    const warnings = new Set(this.warnings);
+    if (!this.validRecords) warnings.add("No readable transcript records.");
+    if (![...buckets.values()].some((bucket) => bucket.metrics.inputTokens !== null)) warnings.add("No token usage records found; token and cost measurements are unknown.");
+    return { ...this.result, buckets: [...buckets.values()].sort(compareBuckets), warnings: [...warnings] };
   }
 }
 
 /** Bound memory for tool results that occupy a multi-megabyte JSONL line. */
 export const MAX_LINE_BYTES = 16 * 1024 * 1024;
-export async function parseTranscript(path: string, provider: "claude" | "codex", signal?: AbortSignal): Promise<ParsedTranscript> {
-  const parser = new TranscriptParser(provider);
-  const stream = createReadStream(path, { highWaterMark: 64 * 1024, signal });
+/** The first and last 4 KiB of the committed prefix, built from the bytes the parser consumed. */
+export interface Windows { head: Buffer; tail: Buffer }
+const WINDOW = 4096;
+const noWindows = (): Windows => ({ head: Buffer.alloc(0), tail: Buffer.alloc(0) });
+/** Adds a committed segment given by its first and last (up to 4 KiB each) bytes. */
+function absorb(windows: Windows, first: Buffer, last: Buffer): Windows {
+  return {
+    head: windows.head.length < WINDOW ? Buffer.concat([windows.head, first]).subarray(0, WINDOW) : windows.head,
+    tail: Buffer.concat([windows.tail, last]).subarray(-WINDOW),
+  };
+}
+
+/**
+ * Feeds complete lines from `start` to the parser. Returns the offset after the last newline, the
+ * offset reached, whether an unfinished line follows, and the windows of the committed bytes. A
+ * warning raised by the unfinished line is not given to the parser unless `final`, so the
+ * parser's state describes committed bytes only.
+ */
+async function feed(file: FileHandle, parser: TranscriptParser, start: number, final: boolean, signal?: AbortSignal, initial: Windows = noWindows()): Promise<{ committed: number; read: number; partial: boolean; windows: Windows }> {
+  const stream = file.createReadStream({ highWaterMark: 64 * 1024, signal, start, autoClose: false });
   let chunks: Buffer[] = [];
   let length = 0;
   let skipping = false;
+  let position = start;
+  let committed = start;
+  let windows = initial;
+  const pending = new Set<string>();
+  // Bytes after the last newline, kept as their first and last 4 KiB until a later newline commits them.
+  let waitingFirst = Buffer.alloc(0);
+  let waitingLast = Buffer.alloc(0);
   function consume(part: Buffer, end: boolean) {
     if (!skipping) {
       length += part.length;
-      if (length > MAX_LINE_BYTES) { skipping = true; chunks = []; parser.warn("Skipped records larger than 16 MiB; statistics are partial."); }
+      if (length > MAX_LINE_BYTES) { skipping = true; chunks = []; pending.add("Skipped records larger than 16 MiB; statistics are partial."); }
       else chunks.push(part);
     }
     if (end) {
       if (!skipping && length) {
         try { parser.accept(JSON.parse(Buffer.concat(chunks).toString("utf8"))); }
-        catch { parser.warn("Skipped malformed or unfinished JSONL records; statistics are partial."); }
+        catch { pending.add("Skipped malformed or unfinished JSONL records; statistics are partial."); }
       }
       chunks = []; length = 0; skipping = false;
+      for (const message of pending) parser.warn(message);
+      pending.clear();
     }
   }
   for await (const chunk of stream) {
     const buffer = chunk as Buffer;
-    let start = 0;
-    for (let i = 0; i < buffer.length; i++) if (buffer[i] === 10) { consume(buffer.subarray(start, i), true); start = i + 1; }
-    if (start < buffer.length) consume(buffer.subarray(start), false);
+    let begin = 0;
+    for (let i = 0; i < buffer.length; i++) if (buffer[i] === 10) { consume(buffer.subarray(begin, i), true); begin = i + 1; committed = position + i + 1; }
+    if (begin > 0) {
+      const committedPart = buffer.subarray(0, begin);
+      windows = absorb(windows, Buffer.concat([waitingFirst, committedPart]).subarray(0, WINDOW), Buffer.concat([waitingLast, committedPart]).subarray(-WINDOW));
+      waitingFirst = Buffer.alloc(0);
+      waitingLast = Buffer.alloc(0);
+    }
+    if (begin < buffer.length) {
+      const rest = buffer.subarray(begin);
+      consume(rest, false);
+      if (waitingFirst.length < WINDOW) waitingFirst = Buffer.concat([waitingFirst, rest]).subarray(0, WINDOW);
+      waitingLast = Buffer.concat([waitingLast, rest]).subarray(-WINDOW);
+    }
+    position += buffer.length;
   }
-  consume(Buffer.alloc(0), true);
+  const partial = position > committed;
+  if (final) consume(Buffer.alloc(0), true);
+  return { committed, read: position, partial, windows };
+}
+
+export async function parseTranscript(path: string, provider: "claude" | "codex", signal?: AbortSignal): Promise<ParsedTranscript> {
+  const file = await open(path, "r");
+  try { return await parseFrom(file, provider, signal); }
+  finally { await file.close(); }
+}
+async function parseFrom(file: FileHandle, provider: "claude" | "codex", signal?: AbortSignal): Promise<ParsedTranscript> {
+  const parser = new TranscriptParser(provider);
+  await feed(file, parser, 0, true, signal);
   return parser.finish();
+}
+
+/** Compares the stored windows with the same descriptor's bytes at those offsets. */
+async function windowsMatch(file: FileHandle, state: ParseState): Promise<boolean> {
+  for (const [bytes, from] of [[state.windows.head, 0], [state.windows.tail, state.committed - state.windows.tail.length]] as const) {
+    const actual = Buffer.alloc(bytes.length);
+    const { bytesRead } = await file.read(actual, 0, actual.length, from);
+    if (bytesRead !== bytes.length || !actual.equals(bytes)) return false;
+  }
+  return true;
+}
+
+/** Parse state kept between scans for a transcript that is still growing. */
+export interface ParseState { provider: "claude" | "codex"; parser: TranscriptParser; ino: number; committed: number; windows: Windows }
+
+/**
+ * Parses only what was appended since `previous`, which must belong to the same path. The file is
+ * opened once; inode, size, the stored prefix windows and the new bytes all come from that descriptor.
+ * A missing state, a changed inode, a shorter file or a prefix whose stored windows no longer match
+ * starts over. An unfinished last line is left for the next scan; this scan's result then comes
+ * from a full parse, so it always equals parseTranscript. The windows are built from the consumed bytes and cover only a bounded
+ * window, so an edit inside the unchecked middle of the prefix is not detected.
+ */
+export async function parseTranscriptIncremental(path: string, provider: "claude" | "codex", previous: ParseState | undefined, signal?: AbortSignal): Promise<{ parsed: ParsedTranscript; state: ParseState | null }> {
+  const file = await open(path, "r");
+  try {
+    const info = await file.stat();
+    const resume = previous && previous.provider === provider && previous.ino === info.ino && info.size >= previous.committed && await windowsMatch(file, previous) ? previous : undefined;
+    const parser = resume?.parser ?? new TranscriptParser(provider);
+    const fed = await feed(file, parser, resume?.committed ?? 0, false, signal, resume?.windows);
+    // A rewrite of the sampled regions after the first check would corrupt the totals, so check again before publishing.
+    if (resume && !await windowsMatch(file, resume)) return { parsed: await parseFrom(file, provider, signal), state: null };
+    const state: ParseState = { provider, parser, ino: info.ino, committed: fed.committed, windows: fed.windows };
+    return { parsed: fed.partial ? await parseFrom(file, provider, signal) : parser.finish(), state };
+  } finally { await file.close(); }
 }

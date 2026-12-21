@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { mkdtemp, writeFile, rm } from "node:fs/promises";
+import { appendFile, mkdtemp, readFile, writeFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { addMetrics, emptyMetrics } from "../shared/schema";
-import { normalizeUsage, parseTranscript, TranscriptParser, MAX_LINE_BYTES } from "./parser";
+import { normalizeUsage, parseTranscript, parseTranscriptIncremental, TranscriptParser, MAX_LINE_BYTES } from "./parser";
 
 const date = "2026-09-01T12:00:00.000Z";
 const usage = (input: number, cached = 0, output = 20, write = 0) => ({ input_tokens: input, cached_input_tokens: cached, cache_write_input_tokens: write, output_tokens: output, reasoning_output_tokens: 5, total_tokens: input + output });
@@ -200,5 +200,53 @@ test("streaming parser tolerates a partial tail and bounds oversized records", a
     assert.equal(result.buckets[0].metrics.inputTokens, 100);
     assert.equal(result.warnings.length, 2);
     assert.ok(!JSON.stringify(result).includes('"unfinished":'));
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test("incremental parse of an appended transcript equals a full parse", async () => {
+  const root = await mkdtemp(join(tmpdir(), "session-usage-incremental-"));
+  try {
+    const path = join(root, "session.jsonl");
+    const line = (id: string, input: number) => JSON.stringify({ type: "assistant", uuid: id, timestamp: "2026-09-01T12:00:00Z", sessionId: "s", cwd: "/w", message: { id, model: "claude-opus-4-6", content: [{ type: "text", text: "hi" }], usage: { input_tokens: input, output_tokens: 5 } } });
+    await writeFile(path, `${line("a", 10)}\n${line("b", 20)}\n${line("c", 30).slice(0, 40)}`);
+    const first = await parseTranscriptIncremental(path, "claude", undefined);
+    assert.deepEqual(first.parsed, await parseTranscript(path, "claude"));
+    // The saved windows come from the committed bytes, which exclude the unfinished last line.
+    const committed = (await readFile(path)).subarray(0, first.state!.committed);
+    assert.ok(committed.length > 0 && committed.length < (await readFile(path)).length);
+    assert.ok(first.state!.windows.head.equals(committed.subarray(0, 4096)) && first.state!.windows.tail.equals(committed.subarray(-4096)));
+    await appendFile(path, `${line("c", 30).slice(40)}\n${line("d", 40)}\n`);
+    const second = await parseTranscriptIncremental(path, "claude", first.state!);
+    assert.deepEqual(second.parsed, await parseTranscript(path, "claude"));
+    assert.equal(second.parsed.buckets[0].metrics.inputTokens, 100);
+    await writeFile(path, `${line("a", 1)}\n`);
+    const shrunk = await parseTranscriptIncremental(path, "claude", second.state!);
+    assert.deepEqual(shrunk.parsed, await parseTranscript(path, "claude"));
+    // Same inode, truncated and regrown past the old offset with different content.
+    const regrown = `${line("x", 11)}\n${line("y", 21)}\n${line("z", 31)}\n${line("w", 41)}\n${line("v", 51)}\n`;
+    await writeFile(path, regrown);
+    const rewritten = await parseTranscriptIncremental(path, "claude", second.state!);
+    assert.deepEqual(rewritten.parsed, await parseTranscript(path, "claude"));
+    assert.equal(rewritten.parsed.buckets[0].metrics.inputTokens, 155);
+    // A line crossing the 64 KiB read boundary still yields windows equal to the committed bytes.
+    const wide = JSON.stringify({ type: "assistant", uuid: "wide", timestamp: "2026-09-01T12:00:00Z", message: { id: "wide", model: "claude-opus-4-6", content: [{ type: "text", text: "y".repeat(65_537) }], usage: { input_tokens: 1, output_tokens: 1 } } });
+    await writeFile(path, `${wide}\n${line("n", 7)}\n`);
+    const crossing = await parseTranscriptIncremental(path, "claude", undefined);
+    const all = await readFile(path);
+    assert.equal(crossing.state!.committed, all.length);
+    assert.ok(crossing.state!.windows.head.equals(all.subarray(0, 4096)) && crossing.state!.windows.tail.equals(all.subarray(-4096)));
+    // State made by one provider's parser is never resumed by the other's.
+    const asClaude = await parseTranscriptIncremental(path, "claude", undefined);
+    const asCodex = await parseTranscriptIncremental(path, "codex", asClaude.state!);
+    assert.deepEqual(asCodex.parsed, await parseTranscript(path, "codex"));
+    // A warning from an unfinished oversized tail must not outlive the tail.
+    const head = `${line("p", 5)}\n`;
+    await writeFile(path, `${head}${"x".repeat(MAX_LINE_BYTES + 1)}`);
+    const big = await parseTranscriptIncremental(path, "claude", undefined);
+    assert.ok(big.parsed.warnings.some((w) => w.includes("16 MiB")));
+    await writeFile(path, `${head}${line("q", 6)}\n`);
+    const replaced = await parseTranscriptIncremental(path, "claude", big.state!);
+    assert.deepEqual(replaced.parsed, await parseTranscript(path, "claude"));
+    assert.ok(!replaced.parsed.warnings.some((w) => w.includes("16 MiB")));
   } finally { await rm(root, { recursive: true, force: true }); }
 });
