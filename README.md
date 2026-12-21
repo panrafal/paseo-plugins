@@ -154,6 +154,15 @@ Configure models, relay timeout, and handoff archive delay under **Settings → 
 profile-routing**. `handoff` and `detach` need `archiveOnFinish: false` on schedules so the
 delegate is not archived with the run workspace.
 
+### GitHub PR
+
+[`gh-summary`](./gh-summary) — the workspace's pull request page from github.com, embedded in a tab or
+the Explorer sidebar. A header button opens it beside the focused pane. It uses its own browser
+profile, separate from the one agents browse with.
+
+No settings screen. Desktop app only, Paseo 0.21 or newer; elsewhere the panel links out. Sign in to
+GitHub once inside the panel.
+
 ## Development
 
 ```bash
