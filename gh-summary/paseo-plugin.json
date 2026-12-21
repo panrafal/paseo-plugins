@@ -1,0 +1,4 @@
+{
+  "id": "gh-summary",
+  "requirements": { "paseo": ">=0.21.0-0" }
+}
