@@ -248,9 +248,10 @@ function DesktopGitHub(props: {
     );
   }
   if (!profile.partition) return <Message theme={theme} text="Loading…" />;
+  // No key on the page: a workspace that gains, loses or changes its pull request keeps what is
+  // open. The header button and the overview button load the new page when pressed.
   return (
     <EmbeddedGitHub
-      key={home.url}
       theme={theme}
       tab={tab}
       partition={profile.partition}

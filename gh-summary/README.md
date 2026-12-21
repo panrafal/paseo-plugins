@@ -11,7 +11,8 @@ browser.
   **GitHub** for the repository page when it does not. It opens the page in the Explorer
   sidebar.
 - Press the button again to reveal the tab and return it to the pull request or repository overview.
-- An open repository page switches to the pull request once Paseo detects one.
+- When the workspace gains, loses or changes its pull request, only the button changes. An open
+  page stays where it is until you press the button, which then loads the new overview.
 - **Open GitHub page** and **Open GitHub page in split** are in the Command Center. The second puts it
   to the right of the focused pane.
 - The tab can be dragged between panes and the Explorer like any other. The button then reveals it
