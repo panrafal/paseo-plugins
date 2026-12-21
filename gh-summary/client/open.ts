@@ -1,30 +1,34 @@
-import type { PluginWorkspaceLayout } from "@getpaseo/plugin/client";
+import type { PluginTabPlacement, PluginWorkspaceLayout } from "@getpaseo/plugin/client";
 
 export const PANEL_ID = "pull-request";
 
-/** Reveals the panel, or opens it to the right of the focused pane when it is not open yet. */
-export function openBesideFocusedPane(layout: PluginWorkspaceLayout): void {
+function isInMainPane(layout: PluginWorkspaceLayout, tabId: string): boolean {
+  const { tabs, panes } = layout.get();
+  const paneId = tabs.find((tab) => tab.id === tabId)?.paneId;
+  return panes.some((pane) => pane.id === paneId && pane.kind === "main");
+}
+
+/** Opens the panel in the Explorer sidebar, or reveals it in the pane the user moved it to. */
+export function openPanel(layout: PluginWorkspaceLayout): void {
+  const { tabId } = layout.open({ panelId: PANEL_ID }, { placement: { type: "explorer" } });
+  if (!isInMainPane(layout, tabId)) layout.explorer.show();
+}
+
+/** Shows the panel to the right of the focused pane, moving it there from the sidebar. */
+export function openInSplit(layout: PluginWorkspaceLayout): void {
   const paneId = layout.get().focusedPaneId;
-  const target = { panelId: PANEL_ID };
+  function place(placement: PluginTabPlacement) {
+    const { tabId } = layout.open({ panelId: PANEL_ID }, { placement });
+    if (!isInMainPane(layout, tabId)) layout.move(tabId, placement);
+  }
   if (!paneId) {
-    layout.open(target);
+    place({ type: "focused" });
     return;
   }
   try {
-    layout.open(target, { placement: { type: "split", paneId, side: "right", size: 0.5 } });
+    place({ type: "split", paneId, side: "right", size: 0.5 });
   } catch {
     // The pane is too deep in the layout to split again.
-    layout.open(target, { placement: { type: "pane", paneId } });
+    place({ type: "pane", paneId });
   }
-}
-
-/** Shows the panel in the Explorer sidebar, moving it there if it is open elsewhere. */
-export function openInSidebar(layout: PluginWorkspaceLayout): void {
-  const { tabId } = layout.open({ panelId: PANEL_ID }, { placement: { type: "explorer" } });
-  const { tabs, panes } = layout.get();
-  const paneId = tabs.find((tab) => tab.id === tabId)?.paneId;
-  if (panes.some((pane) => pane.id === paneId && pane.kind === "main")) {
-    layout.move(tabId, { type: "explorer" });
-  }
-  layout.explorer.show();
 }

@@ -1,47 +1,46 @@
 import type { PluginButtonRegistration, PluginClientContext } from "@getpaseo/plugin/client";
-import { openBesideFocusedPane } from "./open";
-import type { PullRequest, PullRequestStore } from "./pull-requests";
+import { openPanel } from "./open";
+import { type GitHubPage, type GitHubPageStore, PAGE_ICONS } from "./pages";
 
-function label(pullRequest: PullRequest): string {
-  return pullRequest.number === null ? "PR" : `#${pullRequest.number}`;
-}
-
-/** Keeps a header button on every workspace that has a pull request. */
+/** Keeps a header button on every workspace with a pull request or a GitHub remote. */
 export function contributeHeaderButtons(
   client: PluginClientContext,
-  store: PullRequestStore,
+  store: GitHubPageStore,
 ): () => void {
-  const buttons = new Map<string, { shown: PullRequest; button: PluginButtonRegistration }>();
+  const buttons = new Map<string, { shown: GitHubPage; button: PluginButtonRegistration }>();
 
   function sync() {
-    const pullRequests = store.entries();
+    const pages = store.entries();
     for (const [workspaceId, { button }] of buttons) {
-      if (pullRequests.has(workspaceId)) continue;
+      if (pages.has(workspaceId)) continue;
       button.remove();
       buttons.delete(workspaceId);
     }
-    for (const [workspaceId, pullRequest] of pullRequests) {
+    for (const [workspaceId, page] of pages) {
       const existing = buttons.get(workspaceId);
-      if (existing?.shown === pullRequest) continue;
-      const text = { title: `GitHub: ${pullRequest.title}`, label: label(pullRequest) };
+      if (existing?.shown === page) continue;
+      const presentation = {
+        title: `GitHub: ${page.title}`,
+        label: page.label,
+        icon: PAGE_ICONS[page.kind],
+      };
       if (existing) {
-        existing.button.update(text);
-        existing.shown = pullRequest;
+        existing.button.update(presentation);
+        existing.shown = page;
         continue;
       }
       const button = client.addHeaderButton({
         id: "pull-request",
         workspaceId,
         button: {
-          ...text,
-          icon: "GitPullRequest",
+          ...presentation,
           behavior: {
             kind: "action",
-            onPress: () => openBesideFocusedPane(client.workspaceLayout(workspaceId)),
+            onPress: () => openPanel(client.workspaceLayout(workspaceId)),
           },
         },
       });
-      buttons.set(workspaceId, { shown: pullRequest, button });
+      buttons.set(workspaceId, { shown: page, button });
     }
   }
 

@@ -1,17 +1,23 @@
 # GitHub PR
 
-Shows the workspace's pull request on github.com inside Paseo, in a tab or in the Explorer sidebar.
+Shows the workspace's pull request on github.com inside Paseo, in the Explorer sidebar or in a tab.
+Without a pull request it shows the repository page.
 It is the real page: overview, commits, checks, files, reviews, and merging all work as they do in a
 browser.
 
 ## Use
 
-- Every workspace with a GitHub pull request gets a **#123** button in its header. It opens the page
-  to the right of the focused pane, or reveals it if it is already open.
-- **Open GitHub pull request** and **Open GitHub pull request in sidebar** are in the Command Center.
-- The tab can be dragged between panes and the Explorer like any other.
+- Every workspace with a GitHub remote gets a header button: **#123** when it has a pull request,
+  **GitHub** for the repository page when it does not. It opens the page in the Explorer
+  sidebar.
+- Press the button again to reveal the tab and return it to the pull request or repository overview.
+- An open repository page switches to the pull request once Paseo detects one.
+- **Open GitHub page** and **Open GitHub page in split** are in the Command Center. The second puts it
+  to the right of the focused pane.
+- The tab can be dragged between panes and the Explorer like any other. The button then reveals it
+  where you left it.
 
-The toolbar has back, forward, reload, a button back to the pull request overview, and one that
+The toolbar has back, forward, reload, a button back to the overview, and one that
 opens the current page in the system browser. Links that ask for a new tab open in place when they
 stay on the same site, and in the system browser otherwise.
 
@@ -32,7 +38,8 @@ tab, which agents can then control.
 
 - **Desktop app only.** GitHub refuses to be framed, so a browser or phone cannot embed it. There the
   panel offers a link and Paseo's own pull request panel.
-- The pull request is the one Paseo detects for the workspace branch. Other forges are ignored.
+- The pull request is the one Paseo detects for the workspace branch, and the repository is its
+  `origin` remote. Other forges are ignored.
 - Paseo can unload a hidden tab, and moving one reloads it. The panel returns to the same page, but an unsent
   comment is lost.
 - It relies on two desktop internals that are not plugin API: the `paseoDesktop.browser` profile

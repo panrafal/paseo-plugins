@@ -1,35 +1,35 @@
 import type { PluginClientContext } from "@getpaseo/plugin/client";
 import { contributeHeaderButtons } from "./client/header-buttons";
-import { openBesideFocusedPane, openInSidebar, PANEL_ID } from "./client/open";
-import { createPullRequestPanel } from "./client/panel";
-import { createPullRequestStore } from "./client/pull-requests";
+import { openInSplit, openPanel, PANEL_ID } from "./client/open";
+import { createGitHubPanel } from "./client/panel";
+import { createGitHubPageStore } from "./client/pages";
 
 export default function contribute(client: PluginClientContext) {
-  const store = createPullRequestStore(client);
+  const store = createGitHubPageStore(client);
   const removers = [
     client.addWorkspacePanel({
       id: PANEL_ID,
-      title: "GitHub PR",
+      title: "GitHub",
       icon: "GitPullRequest",
-      locations: ["workspace", "explorer"],
+      locations: ["explorer", "workspace"],
       minWidth: 480,
-      Component: createPullRequestPanel(store),
+      Component: createGitHubPanel(store),
     }),
     client.addCommandCenterItem({
       id: "open-pull-request",
-      title: "Open GitHub pull request",
+      title: "Open GitHub page",
       icon: "GitPullRequest",
-      keywords: ["github", "pr", "pull request", "overview"],
+      keywords: ["github", "pr", "pull request", "repository", "overview"],
       context: "workspace",
-      onSelect: ({ workspaceLayout }) => openBesideFocusedPane(workspaceLayout),
+      onSelect: ({ workspaceLayout }) => openPanel(workspaceLayout),
     }),
     client.addCommandCenterItem({
-      id: "open-pull-request-sidebar",
-      title: "Open GitHub pull request in sidebar",
-      icon: "PanelRight",
-      keywords: ["github", "pr", "pull request", "explorer"],
+      id: "open-pull-request-split",
+      title: "Open GitHub page in split",
+      icon: "Columns2",
+      keywords: ["github", "pr", "pull request", "repository", "split"],
       context: "workspace",
-      onSelect: ({ workspaceLayout }) => openInSidebar(workspaceLayout),
+      onSelect: ({ workspaceLayout }) => openInSplit(workspaceLayout),
     }),
     contributeHeaderButtons(client, store),
   ];

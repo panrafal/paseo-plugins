@@ -9,7 +9,7 @@ import { ExternalLink, Icon } from "@getpaseo/plugin/client/ui";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Pressable, Text, View } from "react-native";
 import { z } from "zod";
-import type { PullRequest, PullRequestStore } from "./pull-requests";
+import { type GitHubPage, type GitHubPageStore, PAGE_ICONS } from "./pages";
 import {
   canEmbed,
   type EmbeddedPage,
@@ -19,7 +19,13 @@ import {
 } from "./web";
 
 /** Where the page was, so a tab that was unmounted or restored returns there. */
-const savedPageSchema = z.object({ pullRequestUrl: z.string(), url: z.string() }).nullable();
+const savedPageSchema = z.object({ homeUrl: z.string(), url: z.string() }).nullable();
+
+/**
+ * The last `revision` each tab acted on. Paseo raises it every time the button or a command opens
+ * the panel, also while the tab is unmounted, and starts over with the app, as this map does.
+ */
+const handledRevisions = new Map<string, number>();
 
 function ToolbarButton(props: {
   theme: PluginTheme;
@@ -89,18 +95,21 @@ function Message(props: {
   );
 }
 
-function EmbeddedPullRequest(props: {
+function EmbeddedGitHub(props: {
   theme: PluginTheme;
   tab: PluginTab;
   partition: string;
-  pullRequest: PullRequest;
+  home: GitHubPage;
+  tabKey: string;
+  revision: number;
 }) {
-  const { theme, tab, partition, pullRequest } = props;
+  const { theme, tab, partition, home, tabKey, revision } = props;
+  const isRequested = revision > (handledRevisions.get(tabKey) ?? 0);
   const [saved, setSaved] = useTabState(tab, savedPageSchema, null);
   const [startUrl] = useState(() =>
-    saved?.pullRequestUrl === pullRequest.url && /^https?:\/\//i.test(saved.url)
+    !isRequested && saved?.homeUrl === home.url && /^https?:\/\//i.test(saved.url)
       ? saved.url
-      : pullRequest.url,
+      : home.url,
   );
   const container = useRef<View>(null);
   const page = useRef<EmbeddedPage | null>(null);
@@ -117,7 +126,7 @@ function EmbeddedPullRequest(props: {
       container: container.current,
       partition,
       url: startUrl,
-      title: "GitHub pull request",
+      title: "GitHub",
       onChange: setState,
     });
     page.current = mounted;
@@ -127,11 +136,22 @@ function EmbeddedPullRequest(props: {
     };
   }, [partition, startUrl]);
 
+  // Opening the panel again asks for the overview. A page already there keeps its state.
+  const currentUrl = useRef(startUrl);
+  currentUrl.current = state.url;
+  useEffect(() => {
+    if (revision <= (handledRevisions.get(tabKey) ?? 0)) return;
+    handledRevisions.set(tabKey, revision);
+    if (currentUrl.current.replace(/\/$/, "") !== home.url.replace(/\/$/, "")) {
+      page.current?.load(home.url);
+    }
+  }, [tabKey, revision, home.url]);
+
   const saveUrl = useRef(setSaved);
   saveUrl.current = setSaved;
   useEffect(() => {
-    saveUrl.current({ pullRequestUrl: pullRequest.url, url: state.url });
-  }, [pullRequest.url, state.url]);
+    saveUrl.current({ homeUrl: home.url, url: state.url });
+  }, [home.url, state.url]);
 
   const detail = state.error ?? (state.loading ? "Loading…" : state.url.replace(/^https?:\/\//, ""));
   return (
@@ -169,9 +189,9 @@ function EmbeddedPullRequest(props: {
         />
         <ToolbarButton
           theme={theme}
-          icon="GitPullRequest"
-          title="Pull request overview"
-          onPress={() => page.current?.load(pullRequest.url)}
+          icon={PAGE_ICONS[home.kind]}
+          title={home.kind === "pull-request" ? "Pull request overview" : "Repository overview"}
+          onPress={() => page.current?.load(home.url)}
         />
         <Text
           numberOfLines={1}
@@ -193,12 +213,14 @@ function EmbeddedPullRequest(props: {
   );
 }
 
-function DesktopPullRequest(props: {
+function DesktopGitHub(props: {
   theme: PluginTheme;
   tab: PluginTab;
-  pullRequest: PullRequest;
+  home: GitHubPage;
+  tabKey: string;
+  revision: number;
 }) {
-  const { theme, tab, pullRequest } = props;
+  const { theme, tab, home, tabKey, revision } = props;
   const [attempt, setAttempt] = useState(0);
   const [profile, setProfile] = useState<{ partition?: string; error?: string }>({});
 
@@ -221,39 +243,46 @@ function DesktopPullRequest(props: {
         theme={theme}
         text={profile.error}
         action={{ title: "Try again", onPress: () => setAttempt((value) => value + 1) }}
-        url={pullRequest.url}
+        url={home.url}
       />
     );
   }
   if (!profile.partition) return <Message theme={theme} text="Loading…" />;
   return (
-    <EmbeddedPullRequest
-      key={pullRequest.url}
+    <EmbeddedGitHub
+      key={home.url}
       theme={theme}
       tab={tab}
       partition={profile.partition}
-      pullRequest={pullRequest}
+      home={home}
+      tabKey={tabKey}
+      revision={revision}
     />
   );
 }
 
-export function createPullRequestPanel(store: PullRequestStore) {
-  return function PullRequestPanel({ theme, workspaceId, tab }: PluginWorkspacePanelProps) {
-    const pullRequest = useSyncExternalStore(
+export function createGitHubPanel(store: GitHubPageStore) {
+  return function GitHubPanel({
+    theme,
+    workspaceId,
+    tab,
+    revision,
+  }: PluginWorkspacePanelProps) {
+    const home = useSyncExternalStore(
       store.subscribe,
       useCallback(() => store.get(workspaceId), [workspaceId]),
     );
     const loaded = useSyncExternalStore(store.subscribe, store.isLoaded);
     const layout = useWorkspaceLayout(workspaceId);
     const { setTitle } = tab;
-    const title = pullRequest?.number ? `PR #${pullRequest.number}` : null;
+    const title = home?.kind === "pull-request" ? `PR ${home.label.replace(/^PR$/, "")}`.trim() : null;
     useEffect(() => setTitle(title), [setTitle, title]);
 
-    if (!pullRequest) {
+    if (!home) {
       return (
         <Message
           theme={theme}
-          text={loaded ? "This workspace has no GitHub pull request yet." : "Loading…"}
+          text={loaded ? "This workspace has no GitHub repository." : "Loading…"}
         />
       );
     }
@@ -262,14 +291,26 @@ export function createPullRequestPanel(store: PullRequestStore) {
         <Message
           theme={theme}
           text="GitHub can only be embedded in the Paseo desktop app."
-          action={{
-            title: "Show Paseo's pull request panel",
-            onPress: () => void layout.open({ panelId: "paseo/pull-request" }),
-          }}
-          url={pullRequest.url}
+          action={
+            home.kind === "pull-request"
+              ? {
+                  title: "Show Paseo's pull request panel",
+                  onPress: () => void layout.open({ panelId: "paseo/pull-request" }),
+                }
+              : undefined
+          }
+          url={home.url}
         />
       );
     }
-    return <DesktopPullRequest theme={theme} tab={tab} pullRequest={pullRequest} />;
+    return (
+      <DesktopGitHub
+        theme={theme}
+        tab={tab}
+        home={home}
+        tabKey={`${workspaceId}:${tab.id}`}
+        revision={revision}
+      />
+    );
   };
 }

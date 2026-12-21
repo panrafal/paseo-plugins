@@ -60,8 +60,9 @@ Current plugins:
   answer or detaches/handoffs. Routing notes link to the delegate; the router auto-archives when
   every agent it started has been archived, and then the workspace if nothing else is still running
   there.
-- `gh-summary`: adds a workspace panel (tab or Explorer) and a header button that embed the
-  workspace's github.com pull request page in an Electron `<webview>`, on its own "GitHub PR"
+- `gh-summary`: adds a workspace panel (Explorer by default, or a tab) and a header button that embed the
+  workspace's github.com pull request page (or repository page without one) in an Electron
+  `<webview>`, on its own "GitHub PR"
   browser profile. The profile must exist in Paseo's catalog, because the desktop app deletes
   uncatalogued partitions at startup, and the webview is intentionally not registered as a Paseo
   browser tab, which keeps it away from agents' browser tools. Client only.
