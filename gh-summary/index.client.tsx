@@ -1,6 +1,6 @@
 import type { PluginClientContext } from "@getpaseo/plugin/client";
 import { contributeHeaderButtons } from "./client/header-buttons";
-import { openInSplit, openPanel, PANEL_ID } from "./client/open";
+import { openInSplit, openPage, PANEL_ID } from "./client/open";
 import { createGitHubPanel } from "./client/panel";
 import { createGitHubPageStore } from "./client/pages";
 
@@ -21,7 +21,8 @@ export default function contribute(client: PluginClientContext) {
       icon: "GitPullRequest",
       keywords: ["github", "pr", "pull request", "repository", "overview"],
       context: "workspace",
-      onSelect: ({ workspaceLayout }) => openPanel(workspaceLayout),
+      onSelect: ({ workspace, workspaceLayout }) =>
+        openPage(workspaceLayout, store.get(workspace.id)),
     }),
     client.addCommandCenterItem({
       id: "open-pull-request-split",

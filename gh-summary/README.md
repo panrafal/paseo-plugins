@@ -38,7 +38,8 @@ tab, which agents can then control.
 ## Limits
 
 - **Desktop app only.** GitHub refuses to be framed, so a browser or phone cannot embed it. There the
-  panel offers a link and Paseo's own pull request panel.
+  button and **Open GitHub page** open the page in the system browser. A panel that is open anyway
+  offers a link and Paseo's own pull request panel.
 - The pull request is the one Paseo detects for the workspace branch, and the repository is its
   `origin` remote. Other forges are ignored.
 - Paseo can unload a hidden tab, and moving one reloads it. The panel returns to the same page, but an unsent

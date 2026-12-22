@@ -1,4 +1,10 @@
-import type { PluginTabPlacement, PluginWorkspaceLayout } from "@getpaseo/plugin/client";
+import {
+  openExternalUrl,
+  type PluginTabPlacement,
+  type PluginWorkspaceLayout,
+} from "@getpaseo/plugin/client";
+import type { GitHubPage } from "./pages";
+import { canEmbed } from "./web";
 
 export const PANEL_ID = "pull-request";
 
@@ -12,6 +18,18 @@ function isInMainPane(layout: PluginWorkspaceLayout, tabId: string): boolean {
 export function openPanel(layout: PluginWorkspaceLayout): void {
   const { tabId } = layout.open({ panelId: PANEL_ID }, { placement: { type: "explorer" } });
   if (!isInMainPane(layout, tabId)) layout.explorer.show();
+}
+
+/**
+ * Opens the page where it can be shown: the panel in the desktop app, the system browser anywhere
+ * else, where the panel could only say that GitHub cannot be embedded.
+ */
+export function openPage(layout: PluginWorkspaceLayout, page: GitHubPage | null): void {
+  if (page && !canEmbed()) {
+    void openExternalUrl(page.url);
+    return;
+  }
+  openPanel(layout);
 }
 
 /** Shows the panel to the right of the focused pane, moving it there from the sidebar. */

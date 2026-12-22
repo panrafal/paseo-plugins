@@ -1,5 +1,5 @@
 import type { PluginButtonRegistration, PluginClientContext } from "@getpaseo/plugin/client";
-import { openPanel } from "./open";
+import { openPage } from "./open";
 import { type GitHubPage, type GitHubPageStore, PAGE_ICONS } from "./pages";
 
 /** Keeps a header button on every workspace with a pull request or a GitHub remote. */
@@ -36,7 +36,7 @@ export function contributeHeaderButtons(
           ...presentation,
           behavior: {
             kind: "action",
-            onPress: () => openPanel(client.workspaceLayout(workspaceId)),
+            onPress: () => openPage(client.workspaceLayout(workspaceId), store.get(workspaceId)),
           },
         },
       });
