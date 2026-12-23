@@ -5,7 +5,7 @@ import { allowancePace, elapsedShare, footerWindows, usedPercent, windowSpan } f
 import { useAllowances, useMinuteClock } from "./use-allowances";
 
 export function UsageFooter({ host, theme: { colors }, openScreen }: PluginSidebarItemProps) {
-  const { allowances } = useAllowances(host.id);
+  const allowances = useAllowances(host.id);
   const now = useMinuteClock();
   const meters = (allowances.data?.providers ?? []).flatMap((provider) => {
     if (provider.status !== "available") return [];

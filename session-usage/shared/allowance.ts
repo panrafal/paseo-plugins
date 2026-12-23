@@ -226,14 +226,15 @@ export function paceLines(pace: Pace): PaceLine[] {
   }
 }
 
-export function isSlotSelected(filters: Filters, providerId: string, slot: AllowanceSlot, models: string[]): boolean {
+export function isSlotSelected(filters: Filters, providerId: string, slot: AllowanceSlot, models: string[], hosts: string[] = []): boolean {
   const range = dateRange(filters);
   return !range.error && range.from === slot.key && range.to === slot.key
     && filters.providers.length === 1 && filters.providers[0] === providerId
+    && filters.hosts.length === hosts.length && hosts.every((host) => filters.hosts.includes(host))
     && filters.models.length === models.length && models.every((model) => filters.models.includes(model));
 }
-/** Focuses the report on a slot's provider, model scope and period; the selected slot clears the period again. */
-export function toggleAllowanceSlot(filters: Filters, providerId: string, slot: AllowanceSlot, models: string[]): Filters {
-  if (isSlotSelected(filters, providerId, slot, models)) return { ...filters, period: "all", from: "", to: "" };
-  return { ...filters, period: "custom", from: slot.key, to: slot.key, providers: [providerId], models };
+/** Focuses the report on a slot's provider, hosts (none means all), model scope and period; the selected slot clears the period again. */
+export function toggleAllowanceSlot(filters: Filters, providerId: string, slot: AllowanceSlot, models: string[], hosts: string[] = []): Filters {
+  if (isSlotSelected(filters, providerId, slot, models, hosts)) return { ...filters, period: "all", from: "", to: "" };
+  return { ...filters, period: "custom", from: slot.key, to: slot.key, providers: [providerId], hosts, models };
 }

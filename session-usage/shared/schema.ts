@@ -60,6 +60,7 @@ export const SessionSchema = z.object({
   workspace: z.string(),
   projectId: z.string().nullable(),
   project: z.string(),
+  projectKey: z.string().nullable().optional(), // Git remote identity shared by checkouts on several hosts.
   cwd: z.string(),
   branch: z.string(),
   labels: z.array(z.string()),
@@ -72,7 +73,8 @@ export const SessionSchema = z.object({
   warnings: z.array(z.string()),
   buckets: z.array(BucketSchema),
 });
-export type Session = z.infer<typeof SessionSchema>;
+/** The app adds the host when it merges several of them; one host's own report leaves it out. */
+export type Session = z.infer<typeof SessionSchema> & { hostId?: string; hostLabel?: string };
 export const SnapshotSchema = z.object({
   sessions: z.array(SessionSchema),
   scanning: z.boolean(),

@@ -71,11 +71,12 @@ OpenCode, Kilo, and Devin CLI from local transcripts and session stores, includi
 sessions and subagents, plus Cursor activity without token counts. Sortable table, provider charts,
 calendar, and CSV export. Subscription allowance cards show Paseo's reported limits with per-hour or
 per-day token charts that focus the report, and how long each allowance lasts at the current pace.
-Parsed usage is kept in an index, so reopening only reads changed sources.
+Parsed usage is kept in an index, so reopening only reads changed sources. One screen combines every
+connected host where the plugin is installed.
 
 ![Session usage](./session-usage/images/session-usage.png)
 
-No settings screen. Filter the report by provider, project, workspace, and date on the surface.
+No settings screen. Filter the report by host, provider, project, workspace, and date on the surface.
 Reads local files only.
 
 ### Agent heartbeats

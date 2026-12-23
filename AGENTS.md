@@ -45,6 +45,7 @@ Current plugins:
   sortable statistics table, filtered provider charts, token/cache accounting, cost estimates,
   session details, and CSV export. Subscription allowance cards pair Paseo's
   `providers.listUsage` limits with clickable hourly/daily token charts and a pace projection.
+  One report merges every connected host that runs the plugin.
   Reads local files; writes only its own SQLite index under `$PASEO_HOME/plugin-data`; changes no
   provider or daemon state.
 - `skills-usage`: adds a "Skills" composer pill whose popover lists the skills available to the
@@ -85,7 +86,11 @@ HTTP(S) URLs; custom schemes such as `vscode:` and `cursor:` need a client-side 
 
 A `getPaseoClient(serverId)` handle is valid only for the connection it was borrowed on: once that
 host reconnects it throws "Paseo connection changed" (Paseo `packages/app/src/plugins/hosts/index.ts`).
-Borrow it per use or per render and never cache it. To exercise multi-host UI without touching real
+Borrow it per use or per render and never cache it. Plugin RPC has no cross-host form, and `getPaseoClient` exposes no plugin calls. The app does evaluate
+a plugin once per connected host in one JavaScript realm, so installations can share their own
+`client.rpc` through a `Symbol.for` key on `globalThis`; see `session-usage/client/host-registry.ts`.
+
+To exercise multi-host UI without touching real
 hosts, seed `localStorage["@paseo:daemon-registry"]` with a second, unreachable host in a throwaway
 Playwright context.
 

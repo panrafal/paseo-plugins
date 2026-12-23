@@ -1,14 +1,15 @@
 import { useRpc } from "@getpaseo/plugin/client";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
+import type { Allowances } from "../shared/allowance";
 import { listAllowances } from "../shared/contracts";
 
+/** Paseo caches provider allowances for five minutes. */
+export function allowanceQuery(hostId: string, read: (input: { refresh: boolean }) => Promise<Allowances>) {
+  return { queryKey: ["session-usage-allowances", hostId], queryFn: () => read({ refresh: false }), refetchInterval: 5 * 60_000, staleTime: 60_000 };
+}
 export function useAllowances(hostId: string) {
-  const readAllowances = useRpc(listAllowances);
-  const allowanceKey = ["session-usage-allowances", hostId];
-  // Paseo caches provider allowances for five minutes.
-  const allowances = useQuery({ queryKey: allowanceKey, queryFn: () => readAllowances({ refresh: false }), refetchInterval: 5 * 60_000, staleTime: 60_000 });
-  return { allowanceKey, allowances, readAllowances };
+  return useQuery(allowanceQuery(hostId, useRpc(listAllowances)));
 }
 
 export function useMinuteClock() {

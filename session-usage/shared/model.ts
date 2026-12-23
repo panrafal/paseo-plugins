@@ -1,3 +1,4 @@
+import { PRICING_DATE } from "./pricing";
 import { addMetrics, emptyMetrics, type Bucket, type Metrics, type MetricKey, type Session } from "./schema";
 
 export type DisplayMetric = MetricKey | "totalTokens" | "cacheRate" | "errorRate" | "durationMs" | "bytes" | "sessions";
@@ -29,7 +30,7 @@ export const METRICS: Record<DisplayMetric, { label: string; unit: Unit; descrip
   activeMs: { label: "Recorded turn time", unit: "ms", description: "Sum of recorded completed/aborted turn durations, attributed to completion day. OpenCode/Kilo turns run from the user message to its last completed reply. Unknown when not recorded." },
   durationMs: { label: "Session span", unit: "ms", description: "Lifetime from first to last transcript timestamp, including idle time. Always lifetime, even with a date filter." },
   reportedCostUsd: { label: "Reported cost", unit: "usd", description: "USD recorded by the provider: Claude result events or OpenCode/Kilo message costs. Usually absent in Claude transcripts; not inferred from subscription plans." },
-  estimatedCostUsd: { label: "Base API estimate", unit: "usd", description: "Token equivalent at standard short-context API prices dated 2026-09-23. Excludes premiums, tool fees, discounts, tax, and subscription billing. Unpriced models are unknown." },
+  estimatedCostUsd: { label: "Base API estimate", unit: "usd", description: `Token equivalent at standard short-context API prices dated ${PRICING_DATE}. Excludes premiums, tool fees, discounts, tax, and subscription billing. Unpriced models are unknown.` },
   bytes: { label: "Transcript size", unit: "bytes", description: "Size of the selected transcript file on disk, or of the session's rows in a provider's SQLite store. Always lifetime, even with a date filter." },
 };
 export const DISPLAY_METRICS = Object.keys(METRICS) as DisplayMetric[];
@@ -37,6 +38,7 @@ export const DEFAULT_COLUMNS: DisplayMetric[] = ["totalTokens", "outputTokens", 
 
 export interface Filters {
   query: string;
+  hosts: string[];
   providers: string[];
   projects: string[];
   workspaces: string[];
@@ -50,7 +52,7 @@ export interface Filters {
   from: string;
   to: string;
 }
-export const EMPTY_FILTERS: Filters = { query: "", providers: [], projects: [], workspaces: [], labels: [], models: [], archived: "all", source: "all", kind: "all", coverage: "all", period: "all", from: "", to: "" };
+export const EMPTY_FILTERS: Filters = { query: "", hosts: [], providers: [], projects: [], workspaces: [], labels: [], models: [], archived: "all", source: "all", kind: "all", coverage: "all", period: "all", from: "", to: "" };
 export interface SessionRow { session: Session; buckets: Bucket[]; metrics: Metrics }
 export interface ProviderOption { id: string; label: string }
 /** Providers present in these sessions, ordered by label so each keeps its position as filters change. */
@@ -59,7 +61,7 @@ export function providersInUse(sessions: Session[]): ProviderOption[] {
   for (const session of sessions) if (!labels.has(session.provider)) labels.set(session.provider, session.providerLabel);
   return [...labels].map(([id, label]) => ({ id, label })).sort((a, b) => a.label.localeCompare(b.label) || a.id.localeCompare(b.id));
 }
-export type SortKey = DisplayMetric | "title" | "provider" | "project" | "model" | "effort" | "startedAt" | "endedAt";
+export type SortKey = DisplayMetric | "title" | "host" | "provider" | "project" | "model" | "effort" | "startedAt" | "endedAt";
 const EFFORT_LEVELS = ["none", "minimal", "low", "medium", "high", "xhigh", "max", "ultra"];
 const effortRank = (effort: string) => {
   const rank = EFFORT_LEVELS.indexOf(effort);
@@ -111,13 +113,13 @@ export function filterSessions(sessions: Session[], filters: Filters, now = Date
   const query = filters.query.trim().toLocaleLowerCase();
   const result: SessionRow[] = [];
   for (const session of sessions) {
-    if (!selected(filters.providers, session.provider) || !selected(filters.projects, session.projectId ?? "unknown") || !selected(filters.workspaces, session.workspaceId ?? "unknown")) continue;
+    if (!selected(filters.hosts, session.hostId ?? "") || !selected(filters.providers, session.provider) || !selected(filters.projects, session.projectId ?? "unknown") || !selected(filters.workspaces, session.workspaceId ?? "unknown")) continue;
     if (filters.labels.length && !session.labels.some((label) => filters.labels.includes(label))) continue;
     if (filters.archived !== "all" && session.archived !== (filters.archived === "archived")) continue;
     if (filters.source !== "all" && Boolean(session.agentId || session.workspaceId) !== (filters.source === "paseo")) continue;
     if (filters.kind !== "all" && filters.kind !== session.kind) continue;
     if (filters.coverage !== "all" && filters.coverage !== session.coverage) continue;
-    if (query && ![session.title, session.id, session.agentId, session.project, session.workspace, session.cwd, session.branch, ...session.labels, ...session.buckets.flatMap((b) => [b.model, b.effort])].join(" ").toLocaleLowerCase().includes(query)) continue;
+    if (query && ![session.title, session.hostLabel, session.id, session.agentId, session.project, session.workspace, session.cwd, session.branch, ...session.labels, ...session.buckets.flatMap((b) => [b.model, b.effort])].join(" ").toLocaleLowerCase().includes(query)) continue;
     const buckets = session.buckets.filter((b) => inRange(b.day, b.hour ?? null) && selected(filters.models, b.model));
     if (session.buckets.length && !buckets.length) continue;
     if (!session.buckets.length && (filters.models.length || !inRange(session.startedAt?.slice(0, 10) ?? "unknown", session.startedAt ? hourOf(session.startedAt) : null))) continue;
@@ -155,6 +157,7 @@ export function sortRows(rows: SessionRow[], key: SortKey, direction: "asc" | "d
       const effort = recordedEfforts(row.buckets).at(-1);
       return effort === undefined ? null : `${effortRank(effort)}:${effort}`;
     }
+    if (key === "host") return row.session.hostLabel ?? "";
     if (key === "provider") return row.session.providerLabel;
     if (key in METRICS) return metricValue(row, key as DisplayMetric);
     return row.session[key as "title" | "provider" | "project" | "startedAt" | "endedAt"];
@@ -167,7 +170,7 @@ export function sortRows(rows: SessionRow[], key: SortKey, direction: "asc" | "d
     return order * (direction === "asc" ? 1 : -1) || a.session.id.localeCompare(b.session.id);
   });
 }
-export type Grouping = "provider" | "day" | "week" | "month" | "project" | "model";
+export type Grouping = "provider" | "host" | "day" | "week" | "month" | "project" | "model";
 export interface ChartGroup { id: string; label: string; rows: SessionRow[] }
 export function chartGroups(rows: SessionRow[], grouping: Grouping): ChartGroup[] {
   const groups = new Map<string, ChartGroup>();
@@ -178,6 +181,7 @@ export function chartGroups(rows: SessionRow[], grouping: Grouping): ChartGroup[
   }
   for (const row of rows) {
     if (grouping === "provider") { put("all", "Filtered sessions", row); continue; }
+    if (grouping === "host") { put(row.session.hostId ?? "unknown", row.session.hostLabel ?? "Unknown host", row); continue; }
     if (grouping === "project") { put(row.session.projectId ?? "unknown", row.session.project, row); continue; }
     const subsets = new Map<string, Bucket[]>();
     for (const bucket of row.buckets) {
@@ -220,7 +224,7 @@ export function encodeCsv(lines: unknown[][]): string {
   return lines.map((line) => line.map(cell).join(",")).join("\r\n");
 }
 export function toCsv(rows: SessionRow[]): string {
-  const header = ["Session ID", "Title", "Provider", "Project", "Workspace", "Models", "Effort", "Archived", "Kind", "Started UTC", "Last activity UTC", "Coverage", ...DISPLAY_METRICS.map((key) => METRICS[key].label)];
-  const lines: unknown[][] = [header, ...rows.map((r) => [r.session.id, r.session.title, r.session.provider, r.session.project, r.session.workspace, [...new Set(r.buckets.map((b) => b.model))].join("; "), recordedEfforts(r.buckets).join("; "), r.session.archived, r.session.kind, r.session.startedAt, r.session.endedAt, r.session.coverage, ...DISPLAY_METRICS.map((key) => metricValue(r, key))])];
+  const header = ["Session ID", "Title", "Host", "Provider", "Project", "Workspace", "Models", "Effort", "Archived", "Kind", "Started UTC", "Last activity UTC", "Coverage", ...DISPLAY_METRICS.map((key) => METRICS[key].label)];
+  const lines: unknown[][] = [header, ...rows.map((r) => [r.session.id, r.session.title, r.session.hostLabel, r.session.provider, r.session.project, r.session.workspace, [...new Set(r.buckets.map((b) => b.model))].join("; "), recordedEfforts(r.buckets).join("; "), r.session.archived, r.session.kind, r.session.startedAt, r.session.endedAt, r.session.coverage, ...DISPLAY_METRICS.map((key) => metricValue(r, key))])];
   return encodeCsv(lines);
 }

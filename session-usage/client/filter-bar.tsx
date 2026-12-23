@@ -17,7 +17,7 @@ export function FilterBar({ sessions, filters, onChange, theme, compact }: { ses
     for (const value of values) { const prior = result.get(value.id); result.set(value.id, { ...value, count: (prior?.count ?? 0) + 1 }); }
     return [...result.values()].sort((a, b) => a.label.localeCompare(b.label));
   }
-  function multi(key: "providers" | "projects" | "workspaces" | "labels" | "models", label: string, choices: DropdownOption[]) {
+  function multi(key: "hosts" | "providers" | "projects" | "workspaces" | "labels" | "models", label: string, choices: DropdownOption[]) {
     const selected = filters[key];
     return <Dropdown label={label} summary={!selected.length ? null : selected.length === 1 ? choices.find((o) => o.id === selected[0])?.label ?? selected[0] : `${selected.length} selected`} options={choices} selected={new Set(selected)} multi onToggle={(id) => onChange({ ...filters, [key]: selected.includes(id) ? selected.filter((value) => value !== id) : [...selected, id] })} onClear={() => onChange({ ...filters, [key]: [] })} theme={theme} compact={compact} />;
   }
@@ -27,6 +27,7 @@ export function FilterBar({ sessions, filters, onChange, theme, compact }: { ses
   return <View style={{ gap: 10 }}>
     <TextInput value={filters.query} onChangeText={(query) => onChange({ ...filters, query })} placeholder="Search sessions, projects, branches or models…" placeholderTextColor={theme.colors.foregroundMuted} accessibilityLabel="Search session metadata" style={input} />
     <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+      {sessions.some((s) => s.hostId) ? multi("hosts", "Host", options(sessions.map((s) => ({ id: s.hostId ?? "", label: s.hostLabel ?? "" })))) : null}
       {multi("providers", "Provider", options(sessions.map((s) => ({ id: s.provider, label: s.providerLabel }))))}
       {multi("projects", "Project", options(sessions.map((s) => ({ id: s.projectId ?? "unknown", label: s.project }))))}
       {single("period", "Period", [["all", "Any time"], ["today", "Today (UTC)"], ["7d", "Last 7 days (UTC)"], ["30d", "Last 30 days (UTC)"], ["90d", "Last 90 days (UTC)"], ["custom", "Custom dates"]])}

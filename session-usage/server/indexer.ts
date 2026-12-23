@@ -38,7 +38,7 @@ interface Metadata {
 export interface ProfileRoot { id: string; kind: "claude" | "codex"; root: string }
 interface Agent { id: string; nativeId: string; provider: string; workspaceId: string; cwd: string; title: string; archived: boolean; status: string; createdAt: string; model: string }
 interface Workspace { id: string; projectId: string; cwd: string; title: string; branch: string; labels: string[]; archived: boolean }
-interface Project { id: string; root: string; name: string; archived: boolean }
+interface Project { id: string; key: string | null; root: string; name: string; archived: boolean }
 /** `profiles` overrides the provider profiles read from Paseo's config.json; tests set it, production leaves it undefined. */
 export interface Roots { paseo: string; claude: string; codex: string; data: string; cursor: string[]; profiles?: ProfileRoot[] }
 
@@ -93,7 +93,7 @@ export async function readMetadata(root: string, warnings: Set<string>): Promise
   for (const raw of array(projects)) {
     const p = object(raw);
     const id = string(p.projectId);
-    if (id) metadata.projects.set(id, { id, root: string(p.rootPath), name: string(p.customName) || string(p.displayName) || basename(string(p.rootPath)), archived: Boolean(p.archivedAt) });
+    if (id) metadata.projects.set(id, { id, key: string(p.projectKey).startsWith("remote:") ? string(p.projectKey) : null, root: string(p.rootPath), name: string(p.customName) || string(p.displayName) || basename(string(p.rootPath)), archived: Boolean(p.archivedAt) });
   }
   for (const raw of array(workspaces)) {
     const w = object(raw);
@@ -256,7 +256,7 @@ function joinSession(source: Source, parsed: ParsedTranscript, metadata: Metadat
     kind: parentId || parsed.isSubagent ? "subagent" : source.kind, parentId: parentId ? `${provider}:${parentId}` : null,
     title: agent?.title || parsed.title || `${label} ${source.nativeId.slice(-12)}`,
     agentId: agent?.id ?? null, workspaceId: workspace?.id ?? null, workspace: workspace?.title ?? "",
-    projectId: project?.id ?? null, project: project?.name ?? "Outside Paseo / unknown project",
+    projectId: project?.id ?? null, project: project?.name ?? "Outside Paseo / unknown project", projectKey: project?.key ?? null,
     cwd, branch: workspace?.branch || parsed.branch, labels: workspace?.labels ?? [],
     archived: source.archived || Boolean(owner?.archived || workspace?.archived || project?.archived),
     status: agent?.status ?? "untracked", startedAt: parsed.startedAt, endedAt: parsed.endedAt,

@@ -1,9 +1,9 @@
 import { addMetrics, emptyMetrics, type Bucket } from "./schema";
 import { aggregate, chartGroups, DISPLAY_METRICS, encodeCsv, METRICS, type DisplayMetric, type SessionRow } from "./model";
 
-export type TableGrouping = "sessions" | "provider" | "project" | "workspace" | "label" | "model" | "effort" | "day" | "week" | "month";
+export type TableGrouping = "sessions" | "host" | "provider" | "project" | "workspace" | "label" | "model" | "effort" | "day" | "week" | "month";
 export const TABLE_GROUPINGS: { id: TableGrouping; label: string }[] = [
-  { id: "sessions", label: "Sessions" }, { id: "provider", label: "Provider" },
+  { id: "sessions", label: "Sessions" }, { id: "host", label: "Host" }, { id: "provider", label: "Provider" },
   { id: "project", label: "Project" }, { id: "workspace", label: "Workspace" },
   { id: "label", label: "Label" },
   { id: "model", label: "Model" }, { id: "effort", label: "Effort" },
@@ -32,6 +32,7 @@ export function groupSessionRows(rows: SessionRow[], grouping: Exclude<TableGrou
     for (const row of rows) if (!row.buckets.length) put("unknown", `Unknown ${grouping}`, row);
   } else {
     for (const row of rows) {
+      if (grouping === "host") put(row.session.hostId ?? "unknown", row.session.hostLabel ?? "Unknown host", row);
       if (grouping === "provider") put(row.session.provider, row.session.providerLabel, row);
       if (grouping === "project") put(row.session.projectId ?? "unknown", row.session.project, row);
       if (grouping === "workspace") put(row.session.workspaceId ?? "unknown", row.session.workspace || "Unknown workspace", row);
@@ -52,7 +53,7 @@ export function groupSessionRows(rows: SessionRow[], grouping: Exclude<TableGrou
       }
     }
   }
-  const lifetimeMetrics = ["provider", "project", "workspace", "label"].includes(grouping);
+  const lifetimeMetrics = ["host", "provider", "project", "workspace", "label"].includes(grouping);
   return [...groups].map(([key, group]) => ({
     id: JSON.stringify([grouping, key]), ...group, lifetimeMetrics,
     values: Object.fromEntries(DISPLAY_METRICS.map((metric) => [metric,

@@ -6,7 +6,7 @@ import type { Session } from "../shared/schema";
 import { ActivityCalendar } from "./activity-calendar";
 import { Dropdown } from "./dropdown";
 
-const GROUPS: { id: Grouping; label: string }[] = [{ id: "provider", label: "Provider" }, { id: "day", label: "Day" }, { id: "week", label: "Week (Monday)" }, { id: "month", label: "Month" }, { id: "project", label: "Project" }, { id: "model", label: "Model" }];
+const GROUPS: { id: Grouping; label: string }[] = [{ id: "provider", label: "Provider" }, { id: "host", label: "Host" }, { id: "day", label: "Day" }, { id: "week", label: "Week (Monday)" }, { id: "month", label: "Month" }, { id: "project", label: "Project" }, { id: "model", label: "Model" }];
 // Categorical hues in fixed order, stepped for light and dark surfaces. Every bar also carries its provider label.
 export const SERIES_COLORS = {
   light: ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#4a3aa7", "#e34948"],
@@ -25,7 +25,7 @@ export function Charts({ rows, sessions, providers, filters, onFiltersChange, th
   const [limit, setLimit] = useState(14);
   const groups = useMemo(() => chartGroups(rows, grouping), [rows, grouping]);
   const lifetimeMetric = metric === "durationMs" || metric === "bytes";
-  const restricted = lifetimeMetric && !["provider", "project"].includes(grouping);
+  const restricted = lifetimeMetric && !["provider", "host", "project"].includes(grouping);
   // Colors follow a provider's position among all providers in use, so filters never repaint a series.
   const palette = SERIES_COLORS[darkSurface(theme.colors.surface1) ? "dark" : "light"];
   const series = providers.map((provider, index) => ({ ...provider, color: palette[index] ?? theme.colors.foregroundMuted })).filter((provider) => rows.some((row) => row.session.provider === provider.id));
@@ -45,11 +45,11 @@ export function Charts({ rows, sessions, providers, filters, onFiltersChange, th
     <Text accessibilityRole="header" style={{ color: theme.colors.foreground, fontSize: 16, fontWeight: "600" }}>Compare providers</Text>
     <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
       <Dropdown label="Metric" summary={METRICS[metric].label} options={DISPLAY_METRICS.map((id) => ({ id, label: METRICS[id].label }))} selected={new Set([metric])} multi={false} onToggle={(id) => setMetric(id as DisplayMetric)} theme={theme} compact={compact} />
-      <Dropdown label="Group by" summary={GROUPS.find((g) => g.id === grouping)!.label} options={GROUPS} selected={new Set([grouping])} multi={false} onToggle={(id) => { setGrouping(id as Grouping); setLimit(14); }} theme={theme} compact={compact} />
+      <Dropdown label="Group by" summary={GROUPS.find((g) => g.id === grouping)!.label} options={sessions.some((session) => session.hostId) ? GROUPS : GROUPS.filter((g) => g.id !== "host")} selected={new Set([grouping])} multi={false} onToggle={(id) => { setGrouping(id as Grouping); setLimit(14); }} theme={theme} compact={compact} />
       <Dropdown label="Show" summary={average ? "Per known session" : "Total"} options={[{ id: "total", label: "Total" }, { id: "average", label: "Per known session" }]} selected={new Set([average ? "average" : "total"])} multi={false} onToggle={(id) => setAverage(id === "average")} theme={theme} compact={compact} />
     </View>
     <Text style={muted}>{METRICS[metric].description}</Text>
-    {restricted ? <Text style={muted}>Choose Provider or Project for lifetime measurements.</Text> : visible.length === 0 ? <Text style={muted}>No sessions match these filters.</Text> : <View style={{ gap: 16 }}>
+    {restricted ? <Text style={muted}>Choose Provider, Host or Project for lifetime measurements.</Text> : visible.length === 0 ? <Text style={muted}>No sessions match these filters.</Text> : <View style={{ gap: 16 }}>
       {visible.map(({ group, results }) => <View key={group.id} style={{ gap: 6 }}>
         {grouping !== "provider" ? <Text style={{ color: theme.colors.foreground, fontSize: 13, fontWeight: "600" }}>{group.label}</Text> : null}
         {results.map(({ provider, result }) => <View key={provider.id} accessible accessibilityLabel={`${group.label}, ${provider.label}, ${METRICS[metric].label}: ${formatMetric(metric, result.value)}, ${result.known} of ${result.total} sessions have this measurement`} style={{ gap: 4 }}>

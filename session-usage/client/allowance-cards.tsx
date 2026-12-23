@@ -1,8 +1,10 @@
 import type { PluginTheme } from "@getpaseo/plugin";
+import { useMemo } from "react";
 import { useMinuteClock } from "./use-allowances";
 import { Pressable, ScrollView, Text, View } from "react-native";
-import { allowancePace, elapsedShare, allowanceProviders, allowanceSeries, formatDuration, isSlotSelected, paceLines, toggleAllowanceSlot, usedPercent, windowScope, windowSpan, type AllowanceSeries, type AllowanceSlot, type AllowanceWindow, type Allowances, type ProviderAllowance, type WindowSpan } from "../shared/allowance";
+import { allowancePace, elapsedShare, allowanceSeries, formatDuration, isSlotSelected, paceLines, toggleAllowanceSlot, usedPercent, windowScope, windowSpan, type AllowanceSeries, type AllowanceSlot, type AllowanceWindow, type ProviderAllowance, type WindowSpan } from "../shared/allowance";
 import { formatMetric, type Filters } from "../shared/model";
+import { allowanceCards, type AllowanceCard, type HostUsage } from "../shared/hosts";
 import type { Session } from "../shared/schema";
 import { darkSurface, SERIES_COLORS } from "./charts";
 
@@ -13,8 +15,8 @@ const SECTION_WIDTH = 150;
 const SECTION_GAP = 16;
 
 interface Props {
-  allowances: Allowances | undefined;
-  /** Every session on the host: the cards ignore the report filters. */
+  hosts: HostUsage[];
+  /** Every session of every host: the cards ignore the report filters. */
   sessions: Session[];
   filters: Filters;
   onFiltersChange(filters: Filters): void;
@@ -22,38 +24,46 @@ interface Props {
   compact: boolean;
 }
 
-export function AllowanceCards({ allowances, sessions, filters, onFiltersChange, theme, compact }: Props) {
+export function AllowanceCards({ hosts, sessions, filters, onFiltersChange, theme, compact }: Props) {
   const now = useMinuteClock();
-  const providers = allowanceProviders(allowances, sessions);
+  const cards = allowanceCards(hosts);
+  const error = hosts.find((host) => host.allowances?.error)?.allowances?.error;
+  const readings = cards.map((card) => Date.parse(card.fetchedAt ?? "")).filter(Number.isFinite);
   const muted = { color: theme.colors.foregroundMuted, fontSize: 12 };
-  if (!providers.length) return allowances?.error ? <Text testID="allowance-error" style={muted}>Subscription allowances are unavailable. {allowances.error}</Text> : null;
+  if (!cards.length) return error ? <Text testID="allowance-error" style={muted}>Subscription allowances are unavailable. {error}</Text> : null;
   return <View testID="allowance-cards" style={{ gap: 10 }}>
     <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", justifyContent: "space-between", gap: 8 }}>
       <Text accessibilityRole="header" style={{ color: theme.colors.foreground, fontSize: 16, fontWeight: "600" }}>Subscription allowances</Text>
-      <Text style={muted}>Reported by Paseo{allowances?.fetchedAt ? ` ${formatDuration(now - Date.parse(allowances.fetchedAt))} ago` : ""} · all sessions on this host, regardless of filters</Text>
+      <Text style={muted}>Reported by Paseo{readings.length ? ` ${formatDuration(now - Math.min(...readings))} ago` : ""} · all sessions on {hosts.length > 1 ? "the hosts using each account" : "this host"}, regardless of filters</Text>
     </View>
     {/* One line of cards; narrow screens scroll sideways instead of wrapping. */}
     <ScrollView horizontal testID="allowance-cards-scroll" contentContainerStyle={{ gap: 10 }}>
-      {providers.map((provider) => <ProviderCard key={provider.providerId} provider={provider} sessions={sessions} filters={filters} onFiltersChange={onFiltersChange} theme={theme} compact={compact} now={now} />)}
+      {cards.map((card) => <ProviderCard key={card.key} card={card} hostCount={hosts.length} sessions={sessions} filters={filters} onFiltersChange={onFiltersChange} theme={theme} compact={compact} now={now} />)}
     </ScrollView>
   </View>;
 }
 
-function ProviderCard({ provider, sessions, filters, onFiltersChange, theme, compact, now }: Omit<Props, "allowances"> & { provider: ProviderAllowance; now: number }) {
+function ProviderCard({ card, hostCount, sessions: everySession, filters, onFiltersChange, theme, compact, now }: Omit<Props, "hosts"> & { card: AllowanceCard; hostCount: number; now: number }) {
+  const { provider } = card;
+  // No host filter when every host shares the account.
+  const hostKey = card.hostIds.length === hostCount ? "" : JSON.stringify(card.hostIds);
+  const hostIds = useMemo<string[]>(() => hostKey ? JSON.parse(hostKey) : [], [hostKey]);
+  const sessions = useMemo(() => hostIds.length ? everySession.filter((session) => hostIds.includes(session.hostId ?? "")) : everySession, [everySession, hostIds]);
   const padding = compact ? 12 : 14;
   const count = provider.windows.length;
   return <View testID={`allowance-card-${provider.providerId}`} style={{ width: count * SECTION_WIDTH + (count - 1) * SECTION_GAP + 2 * padding + 2, borderWidth: 1, borderColor: theme.colors.border, borderRadius: 12, padding, gap: 10, backgroundColor: theme.colors.surface1 }}>
     <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
       <Text numberOfLines={1} style={{ color: theme.colors.foreground, fontSize: 15, fontWeight: "600", flexShrink: 1 }}>{provider.displayName}</Text>
       {provider.planLabel ? <Text numberOfLines={1} style={{ color: theme.colors.foregroundMuted, fontSize: 11, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4, backgroundColor: theme.colors.surface2 }}>{provider.planLabel}</Text> : null}
+      {hostCount > 1 ? <Text numberOfLines={1} style={{ color: theme.colors.foregroundMuted, fontSize: 11, flexShrink: 1 }}>{card.hostLabels.join(", ")}</Text> : null}
     </View>
     <View style={{ flexDirection: "row", gap: SECTION_GAP }}>
-      {provider.windows.map((window) => <WindowSection key={window.id} provider={provider} window={window} sessions={sessions} filters={filters} onFiltersChange={onFiltersChange} theme={theme} now={now} />)}
+      {provider.windows.map((window) => <WindowSection key={window.id} hostIds={hostIds} provider={provider} window={window} sessions={sessions} filters={filters} onFiltersChange={onFiltersChange} theme={theme} now={now} />)}
     </View>
   </View>;
 }
 
-function WindowSection({ provider, window, sessions, filters, onFiltersChange, theme, now }: Omit<Props, "allowances" | "compact"> & { provider: ProviderAllowance; window: AllowanceWindow; now: number }) {
+function WindowSection({ hostIds, provider, window, sessions, filters, onFiltersChange, theme, now }: Omit<Props, "hosts" | "compact"> & { hostIds: string[]; provider: ProviderAllowance; window: AllowanceWindow; now: number }) {
   const span = windowSpan(window, now);
   const scope = windowScope(window);
   const series = span && scope.kind !== "unattributed" ? allowanceSeries(sessions, provider.providerId, scope, span, now) : null;
@@ -78,7 +88,7 @@ function WindowSection({ provider, window, sessions, filters, onFiltersChange, t
       {span ? <Text style={{ ...muted, fontSize: 11 }}>{span.hourly ? "by hour" : "by day"}</Text> : null}
     </View>
     {note || !series ? <View style={{ height: CHART_HEIGHT, justifyContent: "center", borderRadius: 6, borderWidth: 1, borderStyle: "dashed", borderColor: theme.colors.border, paddingHorizontal: 6 }}><Text numberOfLines={2} style={{ ...muted, fontSize: 11, textAlign: "center" }}>{note}</Text></View>
-      : <TokenChart series={series} providerId={provider.providerId} span={span!} filters={filters} onFiltersChange={onFiltersChange} theme={theme} colors={colors} />}
+      : <TokenChart hostIds={hostIds} series={series} providerId={provider.providerId} span={span!} filters={filters} onFiltersChange={onFiltersChange} theme={theme} colors={colors} />}
     <View accessible accessibilityRole="progressbar" accessibilityLabel={`${window.label}: ${used === null ? "usage unknown" : `${Math.round(used)}% used`}${resetIn !== null ? `, resets in ${formatDuration(resetIn)}` : ""}`} style={{ gap: 2 }}>
       <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", gap: 6 }}>
         <Text style={{ ...text, fontWeight: "500" }}>{used === null ? "—" : `${Math.round(Math.min(100, Math.max(0, used)))}%`}</Text>
@@ -101,16 +111,16 @@ function WindowSection({ provider, window, sessions, filters, onFiltersChange, t
 }
 
 /** Input rises above the baseline and output hangs below it, each half scaled to its own maximum. */
-function TokenChart({ series, providerId, span, filters, onFiltersChange, theme, colors }: {
-  series: AllowanceSeries; providerId: string; span: WindowSpan; filters: Filters; onFiltersChange(filters: Filters): void;
+function TokenChart({ hostIds, series, providerId, span, filters, onFiltersChange, theme, colors }: {
+  hostIds: string[]; series: AllowanceSeries; providerId: string; span: WindowSpan; filters: Filters; onFiltersChange(filters: Filters): void;
   theme: PluginTheme; colors: { input: string; output: string };
 }) {
   const height = (value: number, max: number, room: number) => value > 0 && max > 0 ? Math.max(1, Math.round(value / max * room)) : 0;
   return <View testID="allowance-chart" style={{ height: CHART_HEIGHT, flexDirection: "row", gap: series.slots.length > 12 ? 1 : 2 }}>
     {series.slots.map((slot) => {
-      const selected = isSlotSelected(filters, providerId, slot, series.models);
+      const selected = isSlotSelected(filters, providerId, slot, series.models, hostIds);
       return <Pressable key={slot.key} testID={`allowance-slot-${slot.key}`} accessibilityRole="button" accessibilityLabel={describeSlot(slot, span)} accessibilityHint={selected ? "Clear the report's date filter" : "Focus the report on this period"} aria-selected={selected} disabled={slot.future} aria-disabled={slot.future}
-        onPress={() => onFiltersChange(toggleAllowanceSlot(filters, providerId, slot, series.models))}
+        onPress={() => onFiltersChange(toggleAllowanceSlot(filters, providerId, slot, series.models, hostIds))}
         style={{ flex: 1, minWidth: 0, borderRadius: 2, backgroundColor: selected ? theme.colors.surface2 : "transparent", borderWidth: selected ? 1 : 0, borderColor: theme.colors.foreground, opacity: slot.future ? 0.45 : 1 }}>
         <View style={{ height: INPUT_HEIGHT, justifyContent: "flex-end", paddingHorizontal: selected ? 0 : 1 }}>
           <View style={{ height: height(slot.inputTokens, series.maxInput, INPUT_HEIGHT - 1), borderTopLeftRadius: 1, borderTopRightRadius: 1, backgroundColor: colors.input }} />

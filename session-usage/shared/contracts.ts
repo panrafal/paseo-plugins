@@ -9,6 +9,13 @@ export const listUsage = defineRpc({
   output: SnapshotSchema,
 });
 
+/** Which daemon answers, so the app can match a plugin installation to a configured host. */
+export const identifyHost = defineRpc({
+  name: "session-usage.host",
+  input: z.object({}),
+  output: z.object({ serverId: z.string().nullable() }),
+});
+
 export const listAllowances = defineRpc({
   name: "session-usage.allowances",
   input: z.object({ refresh: z.boolean().default(false) }),

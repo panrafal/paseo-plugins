@@ -1,7 +1,7 @@
 # session-usage
 
 Adds **Session usage** to Paseo's sidebar and Command Center. It reads Claude Code and Codex
-transcripts and the OpenCode, Kilo, Devin CLI, and Cursor session stores on the selected daemon, including
+transcripts and the OpenCode, Kilo, Devin CLI, and Cursor session stores of every connected host where it is installed, including
 archived sessions, subagents, and sessions started outside Paseo, then joins them with Paseo's
 project, workspace, and agent records. Agents of other providers are listed from Paseo's records
 with unknown usage. Subscription allowance cards show how much of each provider's limits is used,
@@ -17,6 +17,19 @@ You can move or hide the footer in **Settings → Sidebar**.
 
 ## Using the surface
 
+The report combines **all connected hosts that run Session usage**, whichever host you open it from.
+Each host reads its own files and prices its own records; the app merges the results.
+
+- Install the plugin on every host you want included, in a version that supports this (older ones
+  are not picked up). The header names the included hosts and lists the others with the reason:
+  offline, connecting, or no usable Session usage.
+- With two or more hosts, a **Host** filter, table column, table and chart grouping, and CSV column appear.
+- A session copied between hosts (same provider session ID and start time) counts once, from its
+  fullest copy. Projects with the same Git remote are shown as one project; projects without a
+  remote stay separate per host.
+- When a host drops off while the report is open, its last data stays with a notice until the app
+  releases the connection. The sidebar footer covers one host only.
+
 By default, the report shows the last 30 days (UTC) and groups the table by project.
 
 - In the **sortable table**, choose **Sessions** under **Table
@@ -25,7 +38,7 @@ By default, the report shows the last 30 days (UTC) and groups the table by proj
   measurements, its tool-call breakdown, and a link to its agent or workspace. Missing values
   sort last in both directions. The session column stays fixed while the other columns scroll
   horizontally, on desktop and mobile. The table pages through 40 rows at a time.
-- **Table grouping** independently switches between Sessions, provider, project, workspace,
+- **Table grouping** independently switches between Sessions, host, provider, project, workspace,
   label, model, effort, day, week, and month. It preserves the selected metric columns and does
   not change Compare providers or the calendar. Group rows show metric totals, weighted
   percentages, session counts, and coverage for partially known measurements. Click a group
@@ -41,7 +54,9 @@ By default, the report shows the last 30 days (UTC) and groups the table by proj
   recorded level. Details and CSV include effort too. An em dash means effort was not recorded;
   provider defaults and current agent settings are not inferred for historical usage.
 - **Subscription allowances**, at the top of the page, has a card for each provider that Paseo
-  reports allowance limits for and that has sessions on this host. The cards stay on one line and
+  reports allowance limits for and that has sessions on the reporting host. Hosts signed in to the
+  same account share one card, recognized by matching reset times of the same limits; its chart adds
+  up their sessions. Other accounts get their own card, marked with the host. The cards stay on one line and
   scroll horizontally when they do not fit. Each limit (for example Claude's
   session, weekly, and weekly Fable limits) is a narrow column with:
   - a 50 px token chart for the current window, by UTC hour for windows up to a day and by UTC
@@ -59,7 +74,7 @@ By default, the report shows the last 30 days (UTC) and groups the table by proj
 
   Choosing a bar focuses the whole report on that hour or day and on the provider; for a
   model-scoped limit such as Fable, it also selects that limit's models. Choosing it again clears
-  the period. The cards always cover every session on the host and ignore the report filters.
+  the period. The cards always cover every session on their hosts and ignore the report filters.
 
   Paseo reports reset times but not window lengths, so the length is inferred:
   - from the limit's name: session and five-hour windows are 5 h, daily 24 h, weekly 7 days, and
@@ -76,7 +91,7 @@ By default, the report shows the last 30 days (UTC) and groups the table by proj
 
 - **Compare providers** shows a bar for each provider in the filtered sessions, all on the same
   zero-based scale. A provider keeps its color while filters change. Choose a
-  metric, total or average per known session, and group by provider, day, week, month, project,
+  metric, total or average per known session, and group by provider, host, day, week, month, project,
   or model. Weeks start on Monday. Large charts initially show 14 groups; **Show more** reveals
   the rest. Time charts initially show the latest groups.
 - **Daily activity**, below the bars, shows a GitHub-style calendar for the last 12 months on
@@ -90,12 +105,12 @@ By default, the report shows the last 30 days (UTC) and groups the table by proj
   future days are disabled. Hover or focus a day to see its value and measurement coverage.
   Dashed cells mark unknown measurements. Lifetime session span and file size leave the calendar
   uncolored because those measurements cannot be attributed to individual days.
-- Filters include provider, project, workspace, label, model, active/archived state, source
+- Filters include host, provider, project, workspace, label, model, active/archived state, source
   (Paseo linked/outside Paseo), main/subagent, data availability, and UTC calendar dates.
   Custom dates also accept UTC hours as `YYYY-MM-DD HH:00`; allowance charts set these. The model
   filter opens automatically when a chart sets it.
   Search matches session metadata, titles, directories, branches, labels, models, and effort.
-  The provider filter lists only providers with sessions on this host, using the labels from
+  The provider filter lists only providers with sessions on the included hosts, using the labels from
   Paseo's provider settings.
   Filter, column, table grouping, and sort choices survive navigation per host until the app restarts.
 - **Export CSV** exports every filtered row in the current sort order, with all measurements
@@ -106,7 +121,7 @@ By default, the report shows the last 30 days (UTC) and groups the table by proj
   also refreshes every 30 seconds and polls scan progress every two seconds. The sessions are
   only transferred again when they have changed since the last response. A previous completed
   snapshot stays visible during refresh, and a spinner with the scan progress appears beside the
-  title without moving the page; data from a different host is never used as a placeholder.
+  title without moving the page.
 
 ## Measurements
 
@@ -131,7 +146,7 @@ effort. A session spanning several days contributes only the buckets selected. D
 calendar days. Unknown-date buckets appear only without date bounds; activity without a recorded
 hour is included by an hour filter only when the filter covers its whole day. Recorded turn duration is
 attributed to the completion day. Session span and transcript size always cover the entire file;
-those two metrics can be charted only by provider or project. Model filters omit activity that
+those two metrics can be charted only by provider, host, or project. Model filters omit activity that
 cannot be attributed to the selected model, such as initial prompts before a model is recorded.
 
 **Unknown is different from zero.** An em dash means a measurement is absent. Cards and bars
@@ -142,7 +157,7 @@ the missing coverage. Token totals cannot recover deleted requests or unrecorded
 
 ## Cost estimates
 
-The **Base API estimate** uses a fixed price table checked on **2026-09-23** against
+The **Base API estimate** uses a fixed price table checked on **2026-12-23** against
 [OpenAI pricing](https://developers.openai.com/api/docs/pricing) and
 [Claude pricing](https://platform.claude.com/docs/en/about-claude/pricing).
 Each usage record is priced using its recorded model, including separate read/write rates and
@@ -150,7 +165,8 @@ Claude's reported 1-hour cache-write rate. Without a recorded cache TTL, writes 
 rate. Supported families are listed explicitly in `shared/pricing.ts`; unknown/private models
 (including `codex-auto-review` and Kilo's `kilo-auto/*`) remain unpriced. Dated model IDs, router
 IDs such as `anthropic/claude-sonnet-4.5`, and Devin model names with an effort suffix use the
-corresponding base model rate. Historical usage is valued at this price snapshot, not historical prices.
+corresponding base model rate. Haiku 5.5 has two standard rates; requests whose whole prompt exceeds
+100,000 tokens use the higher one. Historical usage is valued at this price snapshot, not historical prices.
 
 This is a **standard, short-context API equivalent**, not a bill or subscription allowance meter.
 It excludes priority/fast processing, long-context and regional premiums, tool fees, negotiated
