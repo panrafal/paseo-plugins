@@ -80,8 +80,9 @@ Current plugins:
   desktop, iOS, and Android.
 
 Do not run a daemon-side shell command to open an application on the user's computer: for remote
-hosts, that command runs on the daemon instead. Paseo's desktop `opener.openUrl` bridge accepts only
-HTTP(S) URLs; custom schemes such as `vscode:` and `cursor:` need a client-side protocol handoff.
+hosts, that command runs on the daemon instead. Open links with `openExternalUrl` from
+`@getpaseo/plugin/client`. From Paseo 0.20.0 the desktop app hands custom schemes such as `vscode:`
+and `cursor:` to the operating system after the user consents; older desktop apps open only HTTP(S).
 
 A `getPaseoClient(serverId)` handle is valid only for the connection it was borrowed on: once that
 host reconnects it throws "Paseo connection changed" (Paseo `packages/app/src/plugins/hosts/index.ts`).
