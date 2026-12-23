@@ -4,7 +4,7 @@ import { homedir } from "node:os";
 import { basename, join, resolve, sep } from "node:path";
 import { UsageStore, type IndexChanges, type IndexedFile, type IndexedStore } from "./index-store";
 import { paseoHome } from "./paseo-home";
-import { object, string, parseTranscript, type ParsedTranscript } from "./parser";
+import { object, string, parseTranscriptIncremental, type ParseState, type ParsedTranscript } from "./parser";
 import { readCursorStore, readDevinStore, readOpenCodeStore, readStore, type StoreReader, type StoreSession } from "./stores";
 import type { Session, Snapshot } from "../shared/schema";
 
@@ -27,6 +27,12 @@ interface Metadata {
   projects: Map<string, Project>;
   providerLabels: Map<string, string>;
   profiles: ProfileRoot[];
+  /** Per-scan memo of cwd to workspace and project; resolving every path per session is quadratic. */
+  workspaceByCwd?: Map<string, Workspace | undefined>;
+  projectByCwd?: Map<string, Project | undefined>;
+  resolvedWorkspaces?: [string, Workspace][];
+  projectCandidates?: Project[];
+  resolvedProjects?: [string, Project][];
 }
 /** A Claude or Codex configuration directory owned by one Paseo provider, e.g. a second account. */
 export interface ProfileRoot { id: string; kind: "claude" | "codex"; root: string }
@@ -36,6 +42,8 @@ interface Project { id: string; root: string; name: string; archived: boolean }
 /** `profiles` overrides the provider profiles read from Paseo's config.json; tests set it, production leaves it undefined. */
 export interface Roots { paseo: string; claude: string; codex: string; data: string; cursor: string[]; profiles?: ProfileRoot[] }
 
+const ACTIVE_WINDOW_MS = 10 * 60_000;
+const MAX_PARSE_STATES = 128;
 const PROVIDER_LABELS: Record<string, string> = { claude: "Claude", codex: "Codex", copilot: "Copilot", opencode: "OpenCode", pi: "Pi", omp: "Oh My Pi", kilo: "Kilo", devin: "Devin", cursor: "Cursor" };
 function providerLabel(metadata: Metadata, provider: string): string {
   return metadata.providerLabels.get(provider) ?? PROVIDER_LABELS[provider] ?? `${provider.charAt(0).toUpperCase()}${provider.slice(1)}`;
@@ -203,6 +211,30 @@ async function discover(roots: Roots, profiles: ProfileRoot[], warnings: Set<str
   return [...sources.values()].sort((a, b) => b.mtimeMs - a.mtimeMs);
 }
 
+/** Workspace and project fallbacks are separate, so a miss in one never searches the other. */
+function workspaceForCwd(metadata: Metadata, cwd: string): Workspace | undefined {
+  // Like main, resolve nothing (and so never throw) when this fallback has no candidates.
+  if (!cwd || !metadata.workspaces.size) return undefined;
+  const memo = metadata.workspaceByCwd ??= new Map();
+  if (memo.has(cwd)) return memo.get(cwd);
+  const all = metadata.resolvedWorkspaces ??= [...metadata.workspaces.values()].map((w) => [resolve(w.cwd), w]);
+  const dir = resolve(cwd);
+  const found = all.filter(([path]) => path === dir).map(([, w]) => w).sort((a, b) => Number(a.archived) - Number(b.archived))[0];
+  memo.set(cwd, found);
+  return found;
+}
+function projectForCwd(metadata: Metadata, cwd: string): Project | undefined {
+  if (!cwd) return undefined;
+  const candidates = metadata.projectCandidates ??= [...metadata.projects.values()].filter((p) => p.root);
+  if (!candidates.length) return undefined;
+  const memo = metadata.projectByCwd ??= new Map();
+  if (memo.has(cwd)) return memo.get(cwd);
+  const all = metadata.resolvedProjects ??= candidates.map((p) => [resolve(p.root), p]);
+  const dir = resolve(cwd);
+  const found = all.filter(([root]) => dir === root || dir.startsWith(`${root}${sep}`)).map(([, p]) => p).sort((a, b) => b.root.length - a.root.length)[0];
+  memo.set(cwd, found);
+  return found;
+}
 function joinSession(source: Source, parsed: ParsedTranscript, metadata: Metadata): Session {
   // A transcript found in a provider profile's directory belongs to that Paseo provider unless a
   // Paseo agent recorded it under another ID (e.g. the base provider before profiles existed).
@@ -215,8 +247,9 @@ function joinSession(source: Source, parsed: ParsedTranscript, metadata: Metadat
   const provider = agent?.provider ?? parent?.provider ?? source.providerId ?? source.provider;
   const key = `${provider}:${source.nativeId}`;
   const cwd = parsed.cwd || owner?.cwd || "";
-  const workspace = metadata.workspaces.get(owner?.workspaceId ?? "") ?? [...metadata.workspaces.values()].filter((w) => cwd && resolve(w.cwd) === resolve(cwd)).sort((a, b) => Number(a.archived) - Number(b.archived))[0];
-  const project = metadata.projects.get(workspace?.projectId ?? "") ?? [...metadata.projects.values()].filter((p) => p.root && cwd && (resolve(cwd) === resolve(p.root) || resolve(cwd).startsWith(`${resolve(p.root)}${sep}`))).sort((a, b) => b.root.length - a.root.length)[0];
+  // The cwd fallbacks run only after the ID lookups miss, so linked sessions never pay for them.
+  const workspace = metadata.workspaces.get(owner?.workspaceId ?? "") ?? workspaceForCwd(metadata, cwd);
+  const project = metadata.projects.get(workspace?.projectId ?? "") ?? projectForCwd(metadata, cwd);
   const label = providerLabel(metadata, provider);
   return {
     id: key, nativeId: source.nativeId, provider, providerLabel: label,
@@ -243,6 +276,8 @@ export function defaultRoots(): Roots {
 export class UsageIndex {
   private cache = new Map<string, IndexedFile>();
   private storeCache = new Map<string, IndexedStore>();
+  /** Parser state of recently active transcripts, so a grown file is parsed from its last line boundary. */
+  private parseStates = new Map<string, ParseState>();
   private store: UsageStore | null = null;
   private loaded = false;
   private state: Snapshot = { sessions: [], scanning: false, completed: 0, total: 0, generatedAt: null, warnings: [], revision: "" };
@@ -272,7 +307,7 @@ export class UsageIndex {
   view(revision?: string): Snapshot {
     return revision && revision === this.state.revision ? { ...this.state, sessions: [], unchanged: true } : this.state;
   }
-  dispose(): void { this.controller.abort(); this.store?.close(); this.store = null; this.cache.clear(); this.storeCache.clear(); this.state.sessions = []; }
+  dispose(): void { this.controller.abort(); this.store?.close(); this.store = null; this.cache.clear(); this.storeCache.clear(); this.parseStates.clear(); this.state.sessions = []; }
 
   private load(): void {
     if (this.loaded) return;
@@ -304,9 +339,19 @@ export class UsageIndex {
         const source = sources[next++];
         try {
           const signature = `${source.size}:${source.mtimeMs}`;
+          // Expired parser state goes on every scan, cache hit or not.
+          if (this.parseStates.has(source.path) && Date.now() - source.mtimeMs >= ACTIVE_WINDOW_MS) this.parseStates.delete(source.path);
           let entry = this.cache.get(source.path);
           if (entry?.signature !== signature) {
-            entry = { signature, parsed: await parseTranscript(source.path, source.provider, this.controller.signal) };
+            const previous = this.parseStates.get(source.path);
+            this.parseStates.delete(source.path);
+            const { parsed, state } = await parseTranscriptIncremental(source.path, source.provider, previous, this.controller.signal);
+            // Parser state is large, so only transcripts written lately and a bounded number of them keep it.
+            if (state && Date.now() - source.mtimeMs < ACTIVE_WINDOW_MS) {
+              this.parseStates.set(source.path, state);
+              if (this.parseStates.size > MAX_PARSE_STATES) this.parseStates.delete(this.parseStates.keys().next().value!);
+            }
+            entry = { signature, parsed };
             this.cache.set(source.path, entry);
             changes.files.set(source.path, entry);
           }
@@ -333,6 +378,7 @@ export class UsageIndex {
       session.coverage = "missing";
       sessions.push(session);
     }
+    for (const path of this.parseStates.keys()) if (!livePaths.has(path)) this.parseStates.delete(path);
     for (const path of this.cache.keys()) if (!livePaths.has(path)) { this.cache.delete(path); changes.removedFiles.push(path); }
     this.persist(changes);
     sessions.sort((a, b) => (b.endedAt ?? "").localeCompare(a.endedAt ?? "") || a.id.localeCompare(b.id));

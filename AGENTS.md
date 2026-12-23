@@ -60,6 +60,12 @@ Current plugins:
   answer or detaches/handoffs. Routing notes link to the delegate; the router auto-archives when
   every agent it started has been archived, and then the workspace if nothing else is still running
   there.
+- `gh-summary`: adds a workspace panel (Explorer by default, or a tab) and a header button that embed the
+  workspace's github.com pull request page (or repository page without one) in an Electron
+  `<webview>`, on its own "GitHub PR"
+  browser profile. The profile must exist in Paseo's catalog, because the desktop app deletes
+  uncatalogued partitions at startup, and the webview is intentionally not registered as a Paseo
+  browser tab, which keeps it away from agents' browser tools. Client only.
 
 ## Runtime boundaries
 
@@ -77,6 +83,12 @@ Do not run a daemon-side shell command to open an application on the user's comp
 hosts, that command runs on the daemon instead. Open links with `openExternalUrl` from
 `@getpaseo/plugin/client`. From Paseo 0.20.0 the desktop app hands custom schemes such as `vscode:`
 and `cursor:` to the operating system after the user consents; older desktop apps open only HTTP(S).
+
+A `getPaseoClient(serverId)` handle is valid only for the connection it was borrowed on: once that
+host reconnects it throws "Paseo connection changed" (Paseo `packages/app/src/plugins/hosts/index.ts`).
+Borrow it per use or per render and never cache it. To exercise multi-host UI without touching real
+hosts, seed `localStorage["@paseo:daemon-registry"]` with a second, unreachable host in a throwaway
+Playwright context.
 
 ## Working conventions
 

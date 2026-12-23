@@ -50,6 +50,22 @@ test("index joins archived metadata, deduplicates copies, keeps missing agents a
     assert.ok(!JSON.stringify(snapshot).includes("SECRET_MUST_NOT_LEAK"));
     assert.ok(!JSON.stringify(snapshot).includes("PRIVATE_TRANSCRIPT_TEXT"));
     const originalMetadata = await readFile(agentPath, "utf8");
+    // Metadata-only refresh of an unlinked session: transcripts are unchanged, so a cwd memo kept across scans would go stale.
+    const unlinked = snapshot.sessions.find((s) => s.provider === "codex")!;
+    assert.equal(unlinked.workspace, "");
+    await save(join(roots.paseo, "projects", "workspaces.json"), JSON.stringify([{ workspaceId: "w", projectId: "p", cwd: "/worktree", title: "Workspace", labels: ["team"] }, { workspaceId: "w2", projectId: "p2", cwd: "/outside", title: "Moved" }]));
+    await save(join(roots.paseo, "projects", "projects.json"), JSON.stringify([{ projectId: "p", rootPath: "/project", customName: "Project", archivedAt: "2026-09-01" }, { projectId: "p2", rootPath: "/outside", customName: "Outside project" }]));
+    index.snapshot(true);
+    const remapped = (await index.settled()).sessions.find((s) => s.id === unlinked.id)!;
+    assert.equal(remapped.workspace, "Moved");
+    assert.equal(remapped.project, "Outside project");
+    // Project-only refresh: no workspace matches the cwd any more, so the project path memo alone resolves it.
+    await save(join(roots.paseo, "projects", "workspaces.json"), JSON.stringify([{ workspaceId: "w", projectId: "p", cwd: "/worktree", title: "Workspace", labels: ["team"] }]));
+    await save(join(roots.paseo, "projects", "projects.json"), JSON.stringify([{ projectId: "p", rootPath: "/project", customName: "Project", archivedAt: "2026-09-01" }, { projectId: "p2", rootPath: "/outside", customName: "Root project" }]));
+    index.snapshot(true);
+    const projectOnly = (await index.settled()).sessions.find((s) => s.id === unlinked.id)!;
+    assert.equal(projectOnly.workspace, "");
+    assert.equal(projectOnly.project, "Root project");
     await appendFile(claudePath, claude("r3"));
     index.snapshot(true);
     const refreshed = await index.settled();
