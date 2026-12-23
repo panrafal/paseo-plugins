@@ -13,7 +13,8 @@
     "agents-history",
     "session-usage",
     "skills-usage",
-    "profile-routing"
+    "profile-routing",
+    "gh-summary"
   ],
   "scripts": {
     "typecheck": "npm run typecheck --workspaces"

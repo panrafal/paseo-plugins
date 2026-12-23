@@ -17,7 +17,9 @@ You can move or hide the footer in **Settings → Sidebar**.
 
 ## Using the surface
 
-- The **sortable table** is grouped by workspace by default; choose **Sessions** under **Table
+By default, the report shows the last 30 days (UTC) and groups the table by project.
+
+- In the **sortable table**, choose **Sessions** under **Table
   grouping** for one row per provider session. Choose **Columns** to show any
   measurement, press a heading to sort in either direction, and press a session name for all
   measurements, its tool-call breakdown, and a link to its agent or workspace. Missing values
