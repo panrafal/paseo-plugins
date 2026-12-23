@@ -134,9 +134,15 @@ paseo plugin ls
 paseo plugin logs <plugin-id>
 ```
 
+On the devbox the installed plugins run from the main checkout
+(`/home/paseo/projects/paseo-plugins`), so a reload there does not show a worktree's branch.
+
 Use `--host <target>` for a non-default daemon. Never restart the daemon just to load plugin source;
 it may terminate the agent doing the work. If the daemon is unavailable, report that the source and
 typecheck are complete but reload verification remains pending.
+
+The web app the daemon serves (`localhost:6767`) asks for the daemon password on a direct connection.
+Agents may not read it from the config: ask the user for access before a headless UI check.
 
 For UI changes, verify desktop and the relevant compact/mobile form factors, plus light and dark
 themes. For composer pills, confirm registration, removal, accessible title, press behavior, and
