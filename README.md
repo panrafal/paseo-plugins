@@ -90,6 +90,18 @@ such as `15m`, and phrases such as `every 15 minutes`.
 
 No settings screen. The pill is per agent; the panel is an agent tab.
 
+### Related workspaces
+
+[`related-workspaces`](./related-workspaces) — a composer **Related · N** pill when other
+workspaces belong with this one by the [agents dash](#agents-dash) quick-group rules: spawned from
+one another, or the same pull request, task ID (`CT-123`), `#123` reference or name prefix
+(`billing:`). Press it for a popover of those workspaces with status, project, branch, pull
+request, agent count, last activity and a badge naming each link (`parent`, `child`, `PR #12`,
+`CT-123`, `billing:`); press a row to switch to it. Needs Paseo 0.20.
+
+No settings screen and no server entry. Reads the workspace and agent directories of every
+configured host.
+
 ### Skills usage
 
 [`skills-usage`](./skills-usage) — a composer **Skills** pill with the count of skills the agent has
@@ -115,6 +127,7 @@ Command Center:
 - **Task regular expression** — JavaScript pattern without `/` delimiters. The first non-empty
   capture group is the ID.
 - **Task link** — HTTP(S) URL containing `{ID}`.
+- **Show workspace pull request** — optionally show a separate pill that opens the workspace’s PR.
 
 The shipped default matches `CT-1234` style IDs and opens Notion. Change both to match your tracker
 before using the pill. Settings are stored under `$PASEO_HOME/plugin-data/task-link/settings.json`.

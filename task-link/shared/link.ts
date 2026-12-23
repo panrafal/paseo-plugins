@@ -5,7 +5,7 @@ export type TaskLinkRule = {
   label?: string;
 };
 
-export type TaskLinkSettings = { links: TaskLinkRule[] };
+export type TaskLinkSettings = { links: TaskLinkRule[]; showPullRequest?: boolean };
 
 export const DEFAULT_TASK_LINK_RULE: TaskLinkRule = {
   pattern: "\\b([Cc][Tt]-\\d+)\\b",

@@ -488,6 +488,8 @@ declare module "@getpaseo/plugin/client/react-native" {
 // Settings UI contract from the Paseo v0.8 plugin SDK.
 declare module "@getpaseo/plugin/client/ui" {
   import type { ComponentType, ReactNode, Ref } from "react";
+  export const ScrollView: ComponentType<import("react-native").ScrollViewProps>;
+
   export interface SettingsSectionProps {
     title: string;
     info?: ReactNode;

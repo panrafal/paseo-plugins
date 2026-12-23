@@ -48,6 +48,13 @@ Current plugins:
   One report merges every connected host that runs the plugin.
   Reads local files; writes only its own SQLite index under `$PASEO_HOME/plugin-data`; changes no
   provider or daemon state.
+- `related-workspaces`: adds a composer pill, shown only when other workspaces are related to the
+  agent's workspace by the agents dash quick-group rules (spawned together, same PR, task ID,
+  `#123` reference, or name prefix; not label or project). Its popover lists them with status,
+  project, branch, PR, last activity, and a badge per link (`parent`, `child`, `PR #12`,
+  `CT-123`, `billing:`), and a row press switches to the workspace through a
+  tiny plugin screen, because composer pill popovers get no `navigation`. `shared/model.ts` and
+  `shared/quick-groups.ts` are copies of the agents-dash-list files; keep them in sync.
 - `skills-usage`: adds a "Skills" composer pill whose popover lists the skills available to the
   agent, groups the ones already loaded in this chat on top with a used badge and count, offers a
   search, marks each skill's location (user, project, project-local, plugin, built-in) with an

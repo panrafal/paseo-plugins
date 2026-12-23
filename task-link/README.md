@@ -10,7 +10,7 @@ that matches. Previously named `capitally-tasks`.
 
 Open **Settings → Plugins → task-link → Task link**, or choose **Configure task link** in the
 Command Center. Each link has its own pattern, link, and optional label; **Add** appends a link
-and **Remove** deletes one. With no links, no pills appear. Requires a Paseo client with `addSettingsScreen`, `openSettings`, and
+and **Remove** deletes one. Requires a Paseo client with `addSettingsScreen`, `openSettings`, and
 `@getpaseo/plugin/client/ui` support. Paseo owns settings navigation, scrolling, mobile layout, and theme.
 
 - **Task regular expression**: a JavaScript pattern without `/` delimiters or flags. Matching is
@@ -21,6 +21,7 @@ and **Remove** deletes one. With no links, no pills appear. Requires a Paseo cli
   captured text. Case and punctuation in the ID are preserved.
 - **Pill label** (optional): text shown on the pill instead of the task ID, such as `PR` or
   `Notion {ID}`. Every `{ID}` is replaced with the raw captured text. Leave empty to show the ID.
+- **Show workspace pull request** (off by default) adds a separate PR pill that opens the workspace’s pull request, even when no task link matches.
 - **Preview**: try a branch or title to inspect each link's pill text and destination before saving.
 
 | Pattern | Input | Task ID |
@@ -52,7 +53,7 @@ independently, and pills appear in the order of the links.
 - `shared/link.ts` extracts task IDs and builds links; `shared/settings.ts` validates settings.
 - `server/branch.ts` reads the checked-out branch with `git rev-parse --abbrev-ref HEAD`.
 - `client/pill.tsx` follows agent/workspace updates and refreshes branches after agent turns.
-- Pills disappear when no task matches or the agent is archived, and are removed on disconnect
+- Task pills disappear when their pattern stops matching. All pills are removed on archive, disconnect
   or plugin reload along with subscriptions and the settings refresh timer.
 
 ## Limitations

@@ -20,7 +20,8 @@ export function UsageFooter({ host, theme: { colors }, openScreen }: PluginSideb
       const description = [provider.displayName, window.label, `${Math.round(percent)}% used`,
         elapsed === null ? "" : `${Math.round(elapsed * 100)}% elapsed`, status].filter(Boolean).join(", ");
       const fill = danger ? colors.statusDanger : pace.kind === "runsOut" ? colors.statusWarning : colors.foregroundMuted;
-      return { provider, window, first: index === 0, percent, elapsed, description, fill };
+      const label = (window.shortLabel ?? window.label).replace(/^wk\b|\bwk$/gi, "").trim();
+      return { provider, window, label, first: index === 0, percent, elapsed, description, fill };
     });
   });
   if (!meters.length) return null;
@@ -28,11 +29,11 @@ export function UsageFooter({ host, theme: { colors }, openScreen }: PluginSideb
     accessibilityLabel={`Open Session usage. ${meters.map((meter) => meter.description).join(". ")}`}
     onPress={() => openScreen({ screenId: "session-usage" })}
     style={({ pressed }) => ({ minHeight: 28, paddingHorizontal: 8, paddingVertical: 4, flexDirection: "row",
-      flexWrap: "wrap", alignItems: "center", gap: 8, borderRadius: 6, backgroundColor: pressed ? colors.surface2 : "transparent" })}>
-    {meters.map(({ provider, window, first, percent, elapsed, fill }) =>
-      <View key={JSON.stringify([provider.providerId, window.id])} style={{ flexGrow: 1, flexDirection: "row", alignItems: "center", gap: 4, maxWidth: "100%" }}>
+      width: "100%", minWidth: 0, alignItems: "center", gap: 8, borderRadius: 6, backgroundColor: pressed ? colors.surface2 : "transparent" })}>
+    {meters.map(({ provider, window, label, first, percent, elapsed, fill }) =>
+      <View key={JSON.stringify([provider.providerId, window.id])} style={{ flexGrow: 1, flexShrink: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 4 }}>
         {first && <ProviderIcon provider={provider.providerId} size={14} color={colors.foregroundMuted} />}
-        <View style={{ flex: 1, minWidth: 18, height: 10, justifyContent: "center" }}>
+        <View style={{ flexGrow: 1, flexBasis: 8, height: 10, justifyContent: "center" }}>
           <View style={{ height: 6, borderRadius: 3, backgroundColor: colors.border, overflow: "hidden" }}>
             <View style={{ width: `${percent}%`, height: 6, borderRadius: 3, backgroundColor: fill }} />
           </View>
@@ -40,7 +41,7 @@ export function UsageFooter({ host, theme: { colors }, openScreen }: PluginSideb
             width: 2, height: 10, borderRadius: 1, backgroundColor: colors.foreground }} />}
         </View>
         <Text numberOfLines={1} style={{ color: colors.foreground, fontSize: 12, fontVariant: ["tabular-nums"], flexShrink: 1 }}>
-          {Math.round(percent)}%<Text style={{ color: colors.foregroundMuted }}>{` ${window.shortLabel ?? window.label}`}</Text>
+          {Math.round(percent)}%{label ? <Text style={{ color: colors.foregroundMuted }}>{` ${label}`}</Text> : null}
         </Text>
       </View>)}
   </Pressable>;

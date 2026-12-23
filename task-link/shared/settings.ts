@@ -28,6 +28,7 @@ export const TaskLinkRuleSchema = z.object({
 });
 
 export const TaskLinkSettingsSchema = z.object({
+  showPullRequest: z.boolean().optional(),
   links: z.array(TaskLinkRuleSchema).max(20, "Use at most 20 links."),
 });
 

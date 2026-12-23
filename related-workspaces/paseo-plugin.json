@@ -1,0 +1,4 @@
+{
+  "id": "related-workspaces",
+  "requirements": { "paseo": ">=0.20.0-0" }
+}

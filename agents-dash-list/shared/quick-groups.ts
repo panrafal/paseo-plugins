@@ -1,3 +1,4 @@
+// Kept identical in agents-dash-list/shared and related-workspaces/shared; change both.
 import { type DashWorkspace, dashWorkspaceKey, labelKey } from "./model";
 
 /**

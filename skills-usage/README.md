@@ -15,6 +15,7 @@ Pressing a skill puts `/skill-name` into the message input.
 
 - The pill label is `Skills` until the agent loads a skill, then `Skills · N`.
 - On wide layouts the popover anchors to the pill. On compact layouts it opens as a bottom sheet.
+- The search field stays visible while you scroll through the skill groups and location legend.
 - Search matches the skill name and description, case-insensitively; each word must match.
 - Each row shows the name, the short description reported by the provider, and the **Used** badge or
   use count when the chat has loaded that skill.

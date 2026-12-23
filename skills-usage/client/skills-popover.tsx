@@ -1,5 +1,6 @@
 import type { PluginButtonContentProps } from "@getpaseo/plugin/client";
 import { copyText, Icon, TextInput, useToast } from "@getpaseo/plugin/client/react-native";
+import { ScrollView } from "@getpaseo/plugin/client/ui";
 import { useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { buildSkillGroups, skillMention, type SkillRow, type SkillScope } from "../shared/skills";
@@ -109,54 +110,60 @@ function AgentSkillsPopover({
         ]}
         value={query}
       />
-      {loadError ? (
-        <Text style={[styles.note, { color: colors.statusDanger }]}>
-          {loadError instanceof Error ? loadError.message : String(loadError)}
-        </Text>
-      ) : null}
-      {providerError ? (
-        <Text style={[styles.note, { color: colors.statusWarning }]}>{providerError}</Text>
-      ) : null}
-      {loading ? (
-        <Text style={[styles.note, { color: colors.foregroundMuted }]}>Loading skills…</Text>
-      ) : null}
-      {empty ? (
-        <Text style={[styles.note, { color: colors.foregroundMuted }]}>
-          {query.trim() ? "No skills match." : "No skills are available to this agent."}
-        </Text>
-      ) : null}
-      {groups.used.length > 0 ? (
-        <SkillGroup
-          title="Used in this chat"
-          rows={groups.used}
-          badge={false}
-          colors={colors}
-          compact={layout.compact}
-          onPick={pick}
-        />
-      ) : null}
-      {groups.all.length > 0 ? (
-        <SkillGroup
-          title="All skills"
-          rows={groups.all}
-          badge
-          colors={colors}
-          compact={layout.compact}
-          onPick={pick}
-        />
-      ) : null}
-      {presentScopes.length > 0 ? (
-        <View accessibilityLabel="Skill location legend" style={[styles.legend, { borderTopColor: colors.border }]}>
-          {presentScopes.map((scope) => (
-            <View key={scope} style={styles.legendItem}>
-              <Icon name={SCOPE_PRESENTATION[scope].icon} size={12} color={colors.foregroundMuted} />
-              <Text style={[styles.legendText, { color: colors.foregroundMuted }]}>
-                {SCOPE_PRESENTATION[scope].label}
-              </Text>
-            </View>
-          ))}
-        </View>
-      ) : null}
+      <ScrollView
+        style={styles.list}
+        contentContainerStyle={styles.listContent}
+        keyboardShouldPersistTaps="handled"
+      >
+        {loadError ? (
+          <Text style={[styles.note, { color: colors.statusDanger }]}>
+            {loadError instanceof Error ? loadError.message : String(loadError)}
+          </Text>
+        ) : null}
+        {providerError ? (
+          <Text style={[styles.note, { color: colors.statusWarning }]}>{providerError}</Text>
+        ) : null}
+        {loading ? (
+          <Text style={[styles.note, { color: colors.foregroundMuted }]}>Loading skills…</Text>
+        ) : null}
+        {empty ? (
+          <Text style={[styles.note, { color: colors.foregroundMuted }]}>
+            {query.trim() ? "No skills match." : "No skills are available to this agent."}
+          </Text>
+        ) : null}
+        {groups.used.length > 0 ? (
+          <SkillGroup
+            title="Used in this chat"
+            rows={groups.used}
+            badge={false}
+            colors={colors}
+            compact={layout.compact}
+            onPick={pick}
+          />
+        ) : null}
+        {groups.all.length > 0 ? (
+          <SkillGroup
+            title="All skills"
+            rows={groups.all}
+            badge
+            colors={colors}
+            compact={layout.compact}
+            onPick={pick}
+          />
+        ) : null}
+        {presentScopes.length > 0 ? (
+          <View accessibilityLabel="Skill location legend" style={[styles.legend, { borderTopColor: colors.border }]}>
+            {presentScopes.map((scope) => (
+              <View key={scope} style={styles.legendItem}>
+                <Icon name={SCOPE_PRESENTATION[scope].icon} size={12} color={colors.foregroundMuted} />
+                <Text style={[styles.legendText, { color: colors.foregroundMuted }]}>
+                  {SCOPE_PRESENTATION[scope].label}
+                </Text>
+              </View>
+            ))}
+          </View>
+        ) : null}
+      </ScrollView>
     </View>
   );
 }
@@ -230,7 +237,15 @@ function SkillGroup({
 const styles = StyleSheet.create({
   body: {
     gap: 10,
-    minWidth: 260,
+    flex: 1,
+    minHeight: 0,
+    padding: 12,
+  },
+  list: {
+    flex: 1,
+  },
+  listContent: {
+    gap: 10,
   },
   search: {
     borderRadius: 8,
@@ -254,7 +269,6 @@ const styles = StyleSheet.create({
   row: {
     borderRadius: 8,
     gap: 2,
-    marginHorizontal: -6,
     paddingHorizontal: 6,
   },
   rowHeader: {

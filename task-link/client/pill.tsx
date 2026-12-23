@@ -21,18 +21,17 @@ type AgentState = {
   cwd: string;
   title: string | null;
   status: PaseoAgent["status"];
-  /** Registered pills by link index; empty where a link has no match. */
-  pills: Array<Pill | undefined>;
+  pills: Map<string, Pill>;
 };
 
-type Pill = { task: string; label: string; url: string; remove: () => void };
+type Pill = { title: string; label: string; url: string; remove: () => void };
 
 /** The first link keeps the original pill ID. */
 function pillId(index: number): string {
   return index === 0 ? "task-link" : `task-link-${index + 1}`;
 }
 
-type WorkspaceNames = { name: string; title: string | null };
+type WorkspaceLinks = Pick<PaseoWorkspace, "name" | "title" | "githubRuntime">;
 
 /**
  * One pill per configured link per agent whose branch, workspace name, or task title references a
@@ -43,7 +42,7 @@ type WorkspaceNames = { name: string; title: string | null };
  */
 export function contributeClient(client: PluginClientContext) {
   const agents = new Map<string, AgentState>();
-  const workspaces = new Map<string, WorkspaceNames>();
+  const workspaces = new Map<string, WorkspaceLinks>();
   /** Branch per directory. Missing means unknown; `null` means no branch. */
   const branches = new Map<string, string | null>();
   const branchLookups = new Set<string>();
@@ -86,47 +85,60 @@ export function contributeClient(client: PluginClientContext) {
   void refreshSettings();
   const settingsTimer = setInterval(() => { void refreshSettings(); }, 15_000);
 
-  /** Removes the pills of links at `from` and beyond. */
-  function dropPills(state: AgentState, from = 0) {
-    for (const pill of state.pills.slice(from)) pill?.remove();
-    state.pills.length = Math.min(state.pills.length, from);
+  function dropPills(state: AgentState) {
+    for (const pill of state.pills.values()) pill.remove();
+    state.pills.clear();
   }
 
-  /** Re-registers each link's pill when its task, label, or URL changes. */
   function sync(agentId: string) {
     const state = agents.get(agentId);
     if (!state || stopped || !settings) return;
     const workspace = workspaces.get(state.workspaceId);
     const texts = [branches.get(state.cwd), state.title, workspace?.title, workspace?.name];
     const { links } = settings;
-    dropPills(state, links.length);
+    const active = new Set<string>();
+    const show = (id: string, label: string, title: string, url: string, icon: string) => {
+      active.add(id);
+      const previous = state.pills.get(id);
+      if (previous?.title === title && previous.label === label && previous.url === url) return;
+      previous?.remove();
+      state.pills.set(id, addPill(agentId, state.workspaceId, id, { title, label, url }, icon));
+    };
+
     links.forEach((link, index) => {
       const task = findTaskIn(link.pattern, ...texts);
-      const label = task ? taskLabel(task, link.label) : null;
-      const url = task ? taskUrl(task, link.urlTemplate) : null;
-      const previous = state.pills[index];
-      if (previous?.task === task && previous.label === label && previous.url === url) return;
-      previous?.remove();
-      state.pills[index] = task && label && url
-        ? addPill(agentId, state.workspaceId, index, { task, label, url })
-        : undefined;
+      if (!task) return;
+      const label = taskLabel(task, link.label);
+      const title = label === task ? `Open task ${task}` : `Open ${label} (task ${task})`;
+      show(pillId(index), label, title, taskUrl(task, link.urlTemplate), "SquareKanban");
     });
+    const pr = workspace?.githubRuntime?.pullRequest;
+    if (settings.showPullRequest && pr?.url && /^https?:\/\//i.test(pr.url)) {
+      const suffix = pr.number == null ? "" : ` #${pr.number}`;
+      show("task-link-pr", `PR${suffix}`, `Open pull request${suffix}`, pr.url, "GitPullRequest");
+    }
+    for (const [id, pill] of state.pills) {
+      if (active.has(id)) continue;
+      pill.remove();
+      state.pills.delete(id);
+    }
   }
 
   function addPill(
     agentId: string,
     workspaceId: string,
-    index: number,
+    id: string,
     pill: Omit<Pill, "remove">,
+    icon: string,
   ): Pill {
-    const { task, label } = pill;
+    const { title, label } = pill;
     const registration = client.addComposerPill({
-      id: pillId(index),
+      id,
       workspaceId,
       agentId,
       button: {
-        title: label === task ? `Open task ${task}` : `Open ${label} (task ${task})`,
-        icon: "SquareKanban",
+        title,
+        icon,
         label,
         behavior: {
           kind: "action",
@@ -134,7 +146,7 @@ export function contributeClient(client: PluginClientContext) {
             // Read on press as well so another client's save cannot open a stale link.
             const next = await client.rpc(getTaskLinkSettings, {});
             applySettings(next);
-            const current = agents.get(agentId)?.pills[index];
+            const current = agents.get(agentId)?.pills.get(id);
             if (!stopped && current) await openExternalUrl(current.url);
           },
         },
@@ -192,7 +204,7 @@ export function contributeClient(client: PluginClientContext) {
       cwd: agent.cwd,
       title: agent.title ?? null,
       status: agent.status,
-      pills: previous?.pills ?? [],
+      pills: previous?.pills ?? new Map(),
     };
     agents.set(agent.id, state);
     // Pills belong to a workspace track, so a moved agent needs new ones.
@@ -206,7 +218,7 @@ export function contributeClient(client: PluginClientContext) {
   }
 
   function rememberWorkspace(workspace: PaseoWorkspace) {
-    workspaces.set(workspace.id, { name: workspace.name, title: workspace.title ?? null });
+    workspaces.set(workspace.id, workspace);
     syncWorkspace(workspace.id);
   }
 
@@ -217,6 +229,10 @@ export function contributeClient(client: PluginClientContext) {
 
   const unsubscribeWorkspaces = client.paseo.workspaces.subscribe((update) => {
     if (update.kind === "upsert") rememberWorkspace(update.workspace);
+    else {
+      workspaces.delete(update.id);
+      syncWorkspace(update.id);
+    }
   });
 
   // `subscribe` only reports change. Without seeding, an agent already sitting

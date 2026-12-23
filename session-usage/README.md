@@ -10,7 +10,8 @@ where the tokens went, and how long the allowance lasts at the current pace.
 ![Session usage](./images/session-usage.png)
 
 The **Session usage bars** sidebar footer opens the report. Each provider icon precedes its summary
-windows (or its first measured window) and model-specific limits such as weekly Fable. The fill shows the allowance used, and the vertical mark
+windows (or its first measured window) and model-specific limits such as weekly Fable. The bars stay on
+one line and share the available sidebar width. The fill shows the allowance used, and the vertical mark
 shows the elapsed share of the period. Yellow means usage is projected to run out before reset.
 The fill turns red when that projection holds at 90% used or more, or the allowance is exhausted.
 You can move or hide the footer in **Settings → Sidebar**.

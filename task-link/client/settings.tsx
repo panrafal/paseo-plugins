@@ -1,6 +1,6 @@
 import { type PluginSurfaceProps, useRpc } from "@getpaseo/plugin/client";
 import { useToast } from "@getpaseo/plugin/client/react-native";
-import { SettingsAction, SettingsCard, SettingsInput, SettingsRow, SettingsSection } from "@getpaseo/plugin/client/ui";
+import { SettingsAction, SettingsCard, SettingsInput, SettingsRow, SettingsSection, SettingsSwitch } from "@getpaseo/plugin/client/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Text } from "react-native";
@@ -37,6 +37,7 @@ export function SettingsSurface(props: Props) {
 
 function SettingsEditor({ theme, host, initialSettings, onSaved }: Props & { initialSettings: TaskLinkSettings }) {
   const [draft, setDraft] = useState(() => initialSettings.links.map(toDraft));
+  const [showPullRequest, setShowPullRequest] = useState(initialSettings.showPullRequest ?? false);
   const [sample, setSample] = useState("feature/CT-1234-fix");
   const saveSettings = useRpc(setTaskLinkSettings);
   const queryClient = useQueryClient();
@@ -51,7 +52,7 @@ function SettingsEditor({ theme, host, initialSettings, onSaved }: Props & { ini
   });
   const links: TaskLinkRule[] = draft.map(({ key: _key, label, ...link }) =>
     label?.trim() ? { ...link, label } : link);
-  const parsed = TaskLinkSettingsSchema.safeParse({ links });
+  const parsed = TaskLinkSettingsSchema.safeParse({ links, showPullRequest });
   const fieldError = (index: number, field: keyof TaskLinkRule) => parsed.success ? null
     : parsed.error.issues.find((issue) => issue.path[1] === index && issue.path[2] === field)?.message;
   const update = (key: number, patch: Partial<TaskLinkRule>) =>
@@ -102,6 +103,13 @@ function SettingsEditor({ theme, host, initialSettings, onSaved }: Props & { ini
             actionLabel="Add"
             disabled={mutation.isPending}
             onPress={() => setDraft((current) => [...current, toDraft(DEFAULT_TASK_LINK_RULE)])}
+          />
+          <SettingsSwitch
+            label="Show workspace pull request"
+            hint="Add a composer pill that opens the workspace’s pull request."
+            value={showPullRequest}
+            onValueChange={setShowPullRequest}
+            disabled={mutation.isPending}
           />
           <SettingsAction
             label="Save task links"

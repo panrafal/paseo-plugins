@@ -14,7 +14,8 @@
     "session-usage",
     "skills-usage",
     "profile-routing",
-    "gh-summary"
+    "gh-summary",
+    "related-workspaces"
   ],
   "scripts": {
     "typecheck": "npm run typecheck --workspaces"
