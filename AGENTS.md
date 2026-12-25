@@ -73,7 +73,8 @@ Current plugins:
   `<webview>`, on its own "GitHub PR"
   browser profile. The profile must exist in Paseo's catalog, because the desktop app deletes
   uncatalogued partitions at startup, and the webview is intentionally not registered as a Paseo
-  browser tab, which keeps it away from agents' browser tools. Client only.
+  browser tab, which keeps it away from agents' browser tools. Client only. To test it headlessly on the devbox,
+  run a cached Electron from `~/.cache/electron` under `xvfb-run`.
 
 ## Runtime boundaries
 
@@ -91,11 +92,13 @@ Do not run a daemon-side shell command to open an application on the user's comp
 hosts, that command runs on the daemon instead. Paseo's desktop `opener.openUrl` bridge accepts only
 HTTP(S) URLs; custom schemes such as `vscode:` and `cursor:` need a client-side protocol handoff.
 
-A `getPaseoClient(serverId)` handle is valid only for the connection it was borrowed on: once that
-host reconnects it throws "Paseo connection changed" (Paseo `packages/app/src/plugins/hosts/index.ts`).
-Borrow it per use or per render and never cache it. Plugin RPC has no cross-host form, and `getPaseoClient` exposes no plugin calls. The app does evaluate
+Plugin RPC has no cross-host form, and `getPaseoClient` exposes no plugin calls. The app does evaluate
 a plugin once per connected host in one JavaScript realm, so installations can share their own
 `client.rpc` through a `Symbol.for` key on `globalThis`; see `session-usage/client/host-registry.ts`.
+
+`useWorkspaces`, `useAgents` and `useProjects` also return cached entities of disconnected hosts, while
+`getPaseoClient(serverId)` and `paseo.workspaces.ref()` throw synchronously for such a host ("Paseo host
+is disconnected"): never call them unguarded in render.
 
 To exercise multi-host UI without touching real
 hosts, seed `localStorage["@paseo:daemon-registry"]` with a second, unreachable host in a throwaway
@@ -134,9 +137,20 @@ paseo plugin ls
 paseo plugin logs <plugin-id>
 ```
 
+On the devbox the installed plugins run from the main checkout
+(`/home/paseo/projects/paseo-plugins`), so a reload there does not show a worktree's branch.
+Pointing a plugin at another folder takes `paseo plugin remove` and a new install, and the remove
+deletes `~/.paseo/plugin-settings/<plugin-id>`: back it up and restore it in between.
+
+`paseo plugin ls` says running even when the client bundle throws while loading: check the browser
+console after a reload.
+
 Use `--host <target>` for a non-default daemon. Never restart the daemon just to load plugin source;
 it may terminate the agent doing the work. If the daemon is unavailable, report that the source and
 typecheck are complete but reload verification remains pending.
+
+The web app the daemon serves (`localhost:6767`) asks for the daemon password on a direct connection.
+Agents may not read it from the config: ask the user for access before a headless UI check.
 
 For UI changes, verify desktop and the relevant compact/mobile form factors, plus light and dark
 themes. For composer pills, confirm registration, removal, accessible title, press behavior, and
