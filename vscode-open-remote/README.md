@@ -4,6 +4,9 @@ Paseo plugin that adds an **Editor** composer pill to every active agent on the 
 the plugin is installed. Pressing it opens the agent's current working directory — the project
 directory or its worktree — through the Paseo host name.
 
+It also adds an icon-only button to each workspace header, next to the GitHub button. That one
+opens the workspace directory instead of an agent's working directory.
+
 ![Editor pill](./images/vscode-open-remote-pill.png)
 ![Remote editor settings](./images/vscode-open-remote-settings.png)
 
@@ -23,9 +26,9 @@ native settings screen (requires Paseo’s `addSettingsScreen`, `openSettings`, 
 Existing saved choices are preserved.
 Paseo owns the settings navigation, scrolling, responsive layout, and theme.
 
-Paseo's native opener only accepts HTTP(S), so desktop editor protocols use a short-lived protocol
-window. The plugin closes it automatically after handing the URL to VS Code, Cursor, or the chosen
-custom editor.
+The pill opens links through Paseo's `openExternalUrl`. On desktop, Paseo asks once before it hands a
+custom scheme such as `vscode://` to the operating system. This needs the Paseo desktop app 0.20.0
+or later; older desktop apps open only HTTP(S) links.
 
 The pill is hidden on phones (mobile devices whose shortest screen side is under 600 logical
 pixels). On tablets, it instead opens:
